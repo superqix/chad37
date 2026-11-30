@@ -38,6 +38,9 @@ Chad37 drives the 240 × 240 screen in a few layouts: the **main view**, the ful
 
 Two looks: **`LIGHT`**, the default, matches the SMK-37 Elite, off-white with slate labels and orange values, and its chord-view piano has orange black keys like the keyboard's; **`DARK`** is black with orange. `GREEN`, `CYAN`, `RED` and `MONO` are dark with their own accent. Pick one with **THEME** (Hardware Setup `K4`).
 
+![The main view in the LIGHT theme: C4 in large type, MIDI CH 3 under it, and four dials for TRANSPOSE 0, VELOCITY FIXED, PROGRAM 6 and KEY CH 3.](screens/main.png "`LIGHT`, the default: the main view in NOTE mode.")
+![The chord view in the DARK theme: EASY CHORD, C 9 in large type, C4 E4 G4 A#4 D5 lit in orange on the piano, and VOICING ROOT, STRUM UP, DELAY OFF, SPREAD CLOSE.](screens/chord-view-dark.png "`DARK`: the chord view playing C 9.")
+
 ### Header
 The top bar shows:
 - **Preset name** on the left, followed by `*` when there are unsaved changes waiting to be written to flash.
@@ -50,11 +53,16 @@ Press **PATCH** on any page to return to the main view:
 - **Four dials for `K1`–`K4`**, with their names and values underneath. What they set follows the mode: see [the mode knobs](#3-the-mode-knobs-k1k4). On knob bank 2, or in a preset with `K1-K4` set to `CC` (EDIT page `K8`), they show the knobs' CC values.
 - **Big dial / fader overlay:** turning a knob or moving a fader on the main view opens a large animated dial or fader over the middle of the screen. For a CC knob or a fader it shows the control's name, value, CC number, and MIDI channel (plus `RELATIVE` if a migrated preset kept a relative knob); for a mode knob, the setting's name and value. It closes automatically 1.5 seconds after the last movement.
 
+![The big dial for K3: a large dial at half way, 64, CC 50, CH 6.](screens/overlay-knob.png "A CC knob turning: `K3`, `64`, CC 50 on channel 6.")
+![The big fader for F2: a fader at 96, CC 21, CH 1.](screens/overlay-fader.png "A fader moving: `F2`, `96`, CC 21.")
+
 ### Monitor
 Press **PATCH** on the main view to open the monitor, and again to go back. It shows what the main view showed before 0.3:
 - **Top-left box:** the last control moved or note played, its value, the raw 3-byte MIDI message in hex, and the MIDI channel (`CH1`–`CH16`).
 - **Top-right box:** the name of the last note or chord played.
 - **Middle grid:** live values for the 8 knobs in the current bank (`K1`–`K8` or `K9`–`K16`), the 4 faders (`F1`–`F4` or `F5`–`F8`), Pitch Bend (`PB`), Modulation (`MOD`), Pedal (`PDL`), and USB Audio Volume (`VOL`).
+
+![The monitor: K1 2 with B5 30 02 on CH6, D Min7, and the values of K1 to K8, F1 to F4, PB, MOD, PDL and VOL.](screens/monitor.png "The monitor (**PATCH** on the main view).")
 
 ### Footer
 The bottom strip on the monitor and the settings pages shows:
@@ -68,6 +76,8 @@ When **CHORD** or **Easy Chord** is on, the main view becomes the full-screen ch
 - **Chord readout:** the detected or played chord name in large type, with the individual note names listed underneath (or the note count if more than a few notes are sounding).
 - **Live piano keyboard:** a proportional keyboard with labelled `C` octaves that highlights every sounding MIDI note in real time—including generated chord tones, inversions, spread/doubled voicings, and strummed notes. While the arpeggiator runs, it shows the whole chord the arp is playing from, held steady, rather than each step. Its range expands automatically to fit wide voicings and holds steady after you let go.
 - **Bottom row:** `K1`–`K4`'s names and values, as on the main view. Turning one, choosing a bank, or tapping an empty pad shows its message there in large type for a moment. While **SEQ REC** is armed, or a bank delete is waiting for its answer, the row shows that prompt instead.
+
+![The chord view: CHORD, BANK 1 P1 CH 1 in the header, C MAJ in large type, C4 E4 G4 lit on the piano, and VOICING ROOT, STRUM UP, DELAY OFF, SPREAD CLOSE.](screens/chord-view.png "The chord view in CHORD mode.")
 
 ---
 
@@ -108,6 +118,10 @@ When **CHORD** or **Easy Chord** is on, the main view becomes the full-screen ch
 ## 3. The Mode Knobs (`K1`–`K4`)
 
 On the main view and the chord view, the top row of knobs (`K1`–`K4`, knob bank 1) sets what matters in the mode you're in. The screen shows the four as dials with their names and values; turn one and its setting shows large.
+
+![TRANSPOSE turning: a large dial at +3, labelled K1.](screens/knob-transpose.png "NOTE mode: `K1` `TRANSPOSE` turning.")
+![The main view in SCALE mode: D MIN7, D NAT MIN, and dials for KEY D, SCALE NAT MIN, PADS 9THS, VOICING 1ST.](screens/main-scale.png "SCALE: key, scale, pads and voicing.")
+![The main view with the arp on: D MIN7, and dials for BPM 140, RATE 1/16, MODE DOWN, GATE 70%.](screens/main-arp.png "ARP on: BPM, rate, mode and gate.")
 
 | Mode | `K1` | `K2` | `K3` | `K4` |
 | :--- | :--- | :--- | :--- | :--- |
@@ -249,6 +263,10 @@ As you release keys after playing a chord, Chad37 **latches the fullest chord yo
 
 In **CHORD** and **Easy Chord** modes, **SEQ REC** works as a 3-step cycle (`ASSIGN` → `ERASE` → `Off`):
 
+![The chord view before playing: PLAY A CHORD, and SEQ REC > TAP A PAD, assign the active chord.](screens/chord-waiting.png "Waiting for a chord.")
+![Assigning: C MAJ with TAP A PAD TO ASSIGN, and SEQ REC: ERASE MODE.](screens/chord-assign.png "`ASSIGN`: tap a pad for the chord.")
+![Erasing: C MAJ7 with TAP PADS TO ERASE, and SEQ REC: DONE.](screens/chord-erase.png "`ERASE`: tap pads to clear them.")
+
 1. **Assign a chord (`SEQ REC` once):**
    - Play a chord on the keys (or trigger a diatonic chord in SCALE mode first), then press **SEQ REC**.
    - All 16 pads blink **red**, and the screen previews the chord notes that will be stored.
@@ -284,6 +302,10 @@ Press **CHORD** a second time (when already in CHORD mode) to enter **Easy Chord
 - Easy Chord is **untransposed**: pressing `C` always plays a `C` chord regardless of the key chosen in SCALE mode.
 - The 16 pads continue to play your custom **Chord Banks** (`BANK 1`–`16`), and you can use **SEQ REC** to assign any Easy Chord you play on the keys straight onto a pad.
 - `K1`–`K4` shape every Easy Chord as you play, as in CHORD: **`VOICING`**, **`STRUM`**, **`DELAY`** and **`SPREAD`**.
+
+![Easy Chord's quick start: C = C MAJOR, a keyboard with the root C and the modifier keys to its left: 9, 7, MAJ7 on white keys and SUS4, MIN on black keys.](screens/easy-intro.png "The quick start on entering Easy Chord.")
+![Easy Chord playing C MIN7: C4 D#4 G4 A#4 lit.](screens/easy-min7.png "`C` with two modifiers: `C Min7`.")
+![Easy Chord playing C 9: C4 E4 G4 A#4 D5 lit.](screens/easy-9.png "`C` with `A` and `G` below it: `C 9`.")
 
 ### How Root + Left-Hand Modifiers Work
 
@@ -356,6 +378,8 @@ The mode knobs (`K1`–`K4` on the main view and the chord view) set these direc
 
 Spread applies after the inversion: `1ST` with `BASS` puts `E3` under `E4 – G4 – C5`.
 
+![Easy Chord C MAJ7 with SPREAD 2X: C3 E3 G3 B3 C4 E4 G4 B4 lit, SPREAD 2X at the bottom.](screens/spread-2x.png "`SPREAD` at `2X`: `C Maj7` doubled an octave down.")
+
 ### Non-Blocking Auto-Strum (`K3` and `K2` in CHORD and Easy Chord, or `GLOBE` → `K1` & `K2`)
 
 - **Delay (`OFF`, `5`–`120 ms` in `5 ms` steps):** staggers the notes of a chord so they fire one after another instead of all at the same instant. `DELAY` (`K3`) in the chord view, or `STRUM` (`K1`) on the GLOBAL page.
@@ -380,6 +404,9 @@ Press **SCALE** to enter **SCALE** mode and open the Scale page:
 - **`K4 PADS`:** selects the **Pad Flavor** (`TRIADS`, `7THS`, `9THS`) for the 16 pads.
 
 *(Press **PATCH** for the main view while keeping SCALE mode active, where `K1`–`K4` set the key, the scale, the pad flavor and the voicing as you play; press **SCALE** while on the Scale page to turn SCALE mode off.)*
+
+![The Scale page: K1 KEY D, K2 SCALE MAJOR, K4 PADS 7THS, and D MAJ7, the last pad played.](screens/scale-page.png "The Scale page in D major.")
+![VOICING turning on the main view in SCALE mode: a large dial at 1ST, labelled K4, with KEY D, SCALE NAT MIN, PADS TRIADS underneath.](screens/knob-voicing.png "`K4` `VOICING` turning in SCALE.")
 
 ### How the Keys Work in Scale Mode
 
@@ -415,6 +442,9 @@ In SCALE mode, the 16 pads automatically fill with the 8 diatonic scale degrees 
 ## 11. Arpeggiator & 16-Step Rhythm Editor
 
 Press **ARP** to turn on the arpeggiator and open the ARP page. The arpeggiator works with normal keys, **CHORD** pads, **Easy Chord**, and **SCALE** mode. While it is on, the main view's `K1`–`K4` are its **`BPM`**, **`RATE`**, **`MODE`** and **`GATE`**, so you can play with them without leaving the main view.
+
+![The ARP page: K1 BPM 140, K2 RATE 1/16, K3 MODE DOWN, K4 OCT 1, K6 GATE 70, K7 SWING OFF, K8 STEPS 16, LATCH OFF, and the 16 steps.](screens/arp-page.png "The ARP page.")
+![The chord view with the arp on: C MAJ, and BPM 120, RATE 1/8, MODE UP, GATE 80% along the bottom.](screens/arp-chord-view.png "The chord view with the arp on.")
 
 ### Arpeggiator Controls (`ARP` Page)
 
@@ -462,6 +492,8 @@ On the **ARP** page, the bottom of the screen shows two rows of 8 step blocks ma
    - **Rest:** leaves that step silent **without advancing the arpeggiator's note index**, so the next active step picks up the melody right where it left off.
 4. Press **SEQ REC** again (or leave the ARP page) to exit Step Edit and play the pads normally.
 
+![Step editing: STEP 3 REST in the header, step 3 marked on the step blocks, and TAP PADS: NOTE > ACCENT > REST.](screens/arp-steps.png "Editing the steps: step 3 is a rest.")
+
 ### External MIDI Clock Sync & Tap Tempo
 
 - **External MIDI Clock (`0xF8` / `0xFA`):** when a DAW, synth, or drum machine sends MIDI Timing Clock (`0xF8`, 24 PPQN) over USB, Bluetooth, or TRS MIDI In, the arpeggiator automatically locks to the external clock (`EXT CLK` on the ARP screen), including **Swing (`K7`)** and `MIDI Start` (`0xFA`, which resets the pattern to Step 1 on the downbeat). If external clock stops for more than `500 ms`, Chad37 seamlessly falls back to its internal `BPM` clock.
@@ -477,6 +509,8 @@ On these pages each knob click moves a setting one step (`KNOB SPEED` doesn't ap
 
 Press **PARA** once to open the Edit page; press **PARA** or **PATCH** to return to the main view.
 
+![The EDIT page: K1 PRST 1, K2 KEYCH 1, K3 PADCH 2, K4 PADS STOCK, K8 K1-K4 CC.](screens/edit-page.png "The EDIT page, with this preset's `K1`–`K4` at `CC`.")
+
 | Knob | Label | Range / Options | Default | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | **`K1`** | **`PRST`** | `1`–`8` | `1` | Selects the active preset (`PRESET 1`–`PRESET 8`). |
@@ -489,6 +523,8 @@ Press **PARA** once to open the Edit page; press **PARA** or **PATCH** to return
 
 Press **GLOBE** once to open the Global menu.
 
+![The GLOBAL page: K1 STRUM OFF, K2 DIR UP, K3 VOICE 1ST, K4 SPREAD BASS, K6 PAD CH KEYS.](screens/global-page.png "The GLOBAL page.")
+
 | Knob | Label | Range / Options | Default | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | **`K1`** | **`STRUM`** | `OFF`, `5`–`120 ms` *(steps of 5 ms)* | `OFF` | Delay between notes when strumming chord pads or Easy Chord. |
@@ -500,6 +536,8 @@ Press **GLOBE** once to open the Global menu.
 ### HARDWARE SETUP Page (`GLOBE` Button Twice — Device-Wide Hardware Settings)
 
 Press **GLOBE** a second time from the Global menu; press **GLOBE** a third time (or **PATCH**) to return to the main view.
+
+![The HARDWARE SETUP page: K1 PEDAL AUTO, K2 K5 CC+VOL, K3 CURVE FACTORY, K4 THEME LIGHT, K5 VOL 50, K6 PADMIN OFF, K7 SPEED X2, and the pedal readings.](screens/hw-page.png "The HARDWARE SETUP page.")
 
 | Knob | Label | Range / Options | Default | Description |
 | :--- | :--- | :--- | :--- | :--- |

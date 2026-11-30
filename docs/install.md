@@ -6,7 +6,7 @@ firmware at any time.
 | Keyboard | Status |
 | :--- | :--- |
 | SMK-37 Elite | In daily use |
-| SMK-37 Pro | Tested by a user |
+| SMK-37 Pro | User tested |
 | MKE-P37 | Built from the same code but never installed. Try it only if you're comfortable going back to stock if something is wrong, and please open an issue either way. |
 
 **The first install clears the stock firmware's settings**, such as your knob and pad MIDI assignments: write them

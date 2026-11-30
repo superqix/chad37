@@ -8,8 +8,8 @@
   logo.png       docs/chad37-logo.png
   chord-ui.png   docs/chord-ui-review.png, the chord screens
   sponsors/      docs/sponsors: the sponsors' logos, light and dark
-  manual/        the user guide, docs/manual.md as a page (fm1-base's tools/manual_html.py); its links to the other
-                 docs go to them on GitHub
+  manual/        the user guide, docs/manual.md as a page (fm1-base's tools/manual_html.py), with its screenshots
+                 (docs/screens); its links to the other docs go to them on GitHub
   firmware/      the release's packages, which the installer downloads: it picks the one for the keyboard it finds
 
   tools/make_site.py PKG_DIR VERSION OUT_DIR
@@ -77,6 +77,10 @@ def manual(out):
     if broken:
         raise SystemExit(f"docs/manual.md: links to no section on the site's page: {', '.join(broken)}")
     page.write_text(text, encoding="utf-8")
+    missing = sorted({p for p in re.findall(r'<img src="([^"]+)"', text) if not (ROOT / "docs" / p).is_file()})
+    if missing:
+        raise SystemExit(f"docs/manual.md: pictures not in docs/: {', '.join(missing)}")
+    shutil.copytree(ROOT / "docs" / "screens", out / "screens")
 
 
 def main(pkg_dir, version, out):

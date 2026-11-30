@@ -32,7 +32,7 @@ predictable MIDI.
 - **More:** 8 saved presets, pad velocity and pressure, two knob and fader banks, and a monitor page with every
   control's value and the raw MIDI.
 
-**Status:** version 0.3 is the current release, in daily use on an SMK-37 Elite. 0.2 was tested by a user on an
+**Status:** version 0.3 is the current release, in daily use on an SMK-37 Elite and user tested on the
 SMK-37 Pro. The MKE-P37 build has never been installed.
 
 **Community:** join the [Chad37 Discord](https://discord.gg/nrXHVvR7p) to ask questions, share what you make, and
