@@ -7,6 +7,18 @@ listen
 wait 30
 expect ov_kind 0
 
+# K1-K4 on their CCs in every mode (this preset's K1-K4 at CC, the EDIT page's K8), as before 0.3; chord-knobs.txt
+# covers them as mode knobs
+tap EDIT
+wait 30
+spin PRESET 1
+wait 30
+tap EDIT
+wait 30
+expect knob_fn 1
+expect page 0
+wait 1400
+
 # K3 (CC 50 ch 6): the dial; the reader still hears it
 spin K3 64
 wait 30

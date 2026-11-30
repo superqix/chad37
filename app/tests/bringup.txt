@@ -115,7 +115,16 @@ wait 30
 expect page 0
 out
 
-# knobs Bank 1: K1-K8 are CC 48-55 on ch 6 (0xB5, absolute 0..127; stock's K7-K8 were relative, a switch to a synth)
+# knobs Bank 1: K1-K8 are CC 48-55 on ch 6 (0xB5, absolute 0..127; stock's K7-K8 were relative, a switch to a synth).
+# K1-K4 send theirs once this preset's K1-K4 is at CC (the EDIT page's K8); by default they set the mode's settings
+# (chord-knobs.txt)
+tap EDIT
+wait 30
+spin PRESET 1
+wait 30
+tap EDIT
+wait 30
+expect knob_fn 1
 spin K1 3
 wait 30
 expect knob0 3

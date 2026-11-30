@@ -46,37 +46,56 @@ static void test_manual_chord_and_voicing(void)
     assert(!strcmp(name, "C Maj"));
     assert(ch.count == 3 && ch.notes[0] == 60 && ch.notes[1] == 64 && ch.notes[2] == 67);
 
-    /* Voicings on C Maj (60, 64, 67):
-     *   1st Inv -> (64, 67, 72)
-     *   2nd Inv -> (67, 72, 76)
-     *   Spread  -> (60, 67, 76) */
+    /* Inversions on C Maj (60, 64, 67):
+     *   1st -> (64, 67, 72)
+     *   2nd -> (67, 72, 76)
+     *   3rd -> a triad has none: its 2nd
+     * and on C7 (60, 64, 67, 70), 3rd -> (70, 72, 76, 79) */
     {
-        uint8_t t1[3] = {60, 64, 67}, t2[3] = {60, 64, 67}, ts[3] = {60, 64, 67};
-        cs_apply_voicing(t1, 3, VOICING_INV1);
+        uint8_t t1[CS_MAX_NOTES] = {60, 64, 67}, t2[CS_MAX_NOTES] = {60, 64, 67}, t3[CS_MAX_NOTES] = {60, 64, 67};
+        uint8_t s3[CS_MAX_NOTES] = {60, 64, 67, 70}, r[CS_MAX_NOTES] = {67, 60, 64};
+        assert(cs_apply_voicing(t1, 3, VOICING_INV1, SPREAD_CLOSE) == 3);
         assert(t1[0] == 64 && t1[1] == 67 && t1[2] == 72);
-        cs_apply_voicing(t2, 3, VOICING_INV2);
+        cs_apply_voicing(t2, 3, VOICING_INV2, SPREAD_CLOSE);
         assert(t2[0] == 67 && t2[1] == 72 && t2[2] == 76);
-        cs_apply_voicing(ts, 3, VOICING_SPREAD);
-        assert(ts[0] == 60 && ts[1] == 67 && ts[2] == 76);
+        cs_apply_voicing(t3, 3, VOICING_INV3, SPREAD_CLOSE);
+        assert(t3[0] == 67 && t3[1] == 72 && t3[2] == 76);
+        cs_apply_voicing(s3, 4, VOICING_INV3, SPREAD_CLOSE);
+        assert(s3[0] == 70 && s3[1] == 72 && s3[2] == 76 && s3[3] == 79);
+        cs_apply_voicing(r, 3, VOICING_ROOT, SPREAD_CLOSE);  /* root position sorts */
+        assert(r[0] == 60 && r[1] == 64 && r[2] == 67);
     }
 
-    /* 2X (VOICING_DOUBLE): the chord and the same chord an octave below, sorted; tones below 0 or already sounding
-     * are skipped, and a 9th chord (5 tones) doubles to 10 */
+    /* Spreads on C Maj: OPEN -> (60, 67, 76); BASS -> (48, 60, 64, 67); OPEN after the 1st inversion -> (64, 72, 79) */
+    {
+        uint8_t o[CS_MAX_NOTES] = {60, 64, 67}, b[CS_MAX_NOTES] = {60, 64, 67}, oi[CS_MAX_NOTES] = {60, 64, 67};
+        uint8_t blo[CS_MAX_NOTES] = {5, 9, 12};
+        assert(cs_apply_voicing(o, 3, VOICING_ROOT, SPREAD_OPEN) == 3);
+        assert(o[0] == 60 && o[1] == 67 && o[2] == 76);
+        assert(cs_apply_voicing(b, 3, VOICING_ROOT, SPREAD_BASS) == 4);
+        assert(b[0] == 48 && b[1] == 60 && b[2] == 64 && b[3] == 67);
+        cs_apply_voicing(oi, 3, VOICING_INV1, SPREAD_OPEN);
+        assert(oi[0] == 64 && oi[1] == 72 && oi[2] == 79);
+        assert(cs_apply_voicing(blo, 3, VOICING_ROOT, SPREAD_BASS) == 3);   /* no octave below 5 */
+    }
+
+    /* 2X: the chord and the same chord an octave below, sorted; tones below 0 or already sounding are skipped, and a
+     * 9th chord (5 tones) doubles to 10 */
     {
         uint8_t d[CS_MAX_NOTES] = {60, 64, 67};
         uint8_t n9[CS_MAX_NOTES] = {60, 64, 67, 70, 74};
         uint8_t lo[CS_MAX_NOTES] = {5, 9, 12};
         uint8_t sp[CS_MAX_NOTES] = {60, 67, 72};
         uint8_t one[CS_MAX_NOTES] = {60};
-        uint8_t n = cs_apply_voicing(d, 3, VOICING_DOUBLE);
+        uint8_t n = cs_apply_voicing(d, 3, VOICING_ROOT, SPREAD_2X);
         assert(n == 6 && d[0] == 48 && d[1] == 52 && d[2] == 55 && d[3] == 60 && d[4] == 64 && d[5] == 67);
-        n = cs_apply_voicing(n9, 5, VOICING_DOUBLE);
+        n = cs_apply_voicing(n9, 5, VOICING_ROOT, SPREAD_2X);
         assert(n == 10 && n9[0] == 48 && n9[4] == 60 && n9[5] == 62 && n9[9] == 74);
-        n = cs_apply_voicing(lo, 3, VOICING_DOUBLE);
+        n = cs_apply_voicing(lo, 3, VOICING_ROOT, SPREAD_2X);
         assert(n == 4 && lo[0] == 0 && lo[1] == 5 && lo[2] == 9 && lo[3] == 12);
-        n = cs_apply_voicing(sp, 3, VOICING_DOUBLE);          /* 72 - 12 = 60 is already there */
+        n = cs_apply_voicing(sp, 3, VOICING_ROOT, SPREAD_2X);          /* 72 - 12 = 60 is already there */
         assert(n == 5 && sp[0] == 48 && sp[1] == 55 && sp[2] == 60 && sp[3] == 67 && sp[4] == 72);
-        n = cs_apply_voicing(one, 1, VOICING_DOUBLE);
+        n = cs_apply_voicing(one, 1, VOICING_ROOT, SPREAD_2X);
         assert(n == 2 && one[0] == 48 && one[1] == 60);
     }
 
@@ -96,15 +115,49 @@ static void test_manual_chord_and_voicing(void)
         assert(back.count == CS_CHORD_NOTES && back.notes[0] == 50 && back.notes[5] == 55 && back.notes[6] == 0);
     }
 
-    /* Easy Chord with Scale Root offset (+2 = D) and 1st Inversion:
+    /* Easy Chord with Scale Root offset (+2 = D), then the 1st inversion:
      * Holding C4 (60) + B3 (59, W1 below C4 -> Maj7) transposed by +2 -> D Maj7 (62, 66, 69, 73),
      * 1st Inv -> (66, 69, 73, 74). */
     memset(held, 0, sizeof held);
     hold_note(held, 60);
     hold_note(held, 59);
-    assert(cs_resolve_easy_chord(held, 2, VOICING_INV1, &ch, name) == 1);
-    assert(!strcmp(name, "D Maj7"));
+    assert(cs_resolve_easy_chord(held, 2, &ch, name) == 1);
+    assert(!strcmp(name, "D Maj7") && ch.count == 4 && ch.notes[0] == 62);
+    ch.count = cs_apply_voicing(ch.notes, ch.count, VOICING_INV1, SPREAD_CLOSE);
     assert(ch.count == 4 && ch.notes[0] == 66 && ch.notes[1] == 69 && ch.notes[2] == 73 && ch.notes[3] == 74);
+
+    /* Easy Chord's 9ths: C4 root with W2 (A3) and W3 (G3) -> C 9 (60, 64, 67, 70, 74); with B1 (A#3) and W3 ->
+     * C MinAdd9 (60, 63, 67, 74). The detection names the same notes the same way, 9sus4 too */
+    memset(held, 0, sizeof held);
+    hold_note(held, 60);
+    hold_note(held, 57);
+    hold_note(held, 55);
+    assert(cs_resolve_easy_chord(held, 0, &ch, name) == 1);
+    assert(!strcmp(name, "C 9") && ch.type == EASY_CHORD_DOM9 && ch.count == 5 && ch.notes[3] == 70 &&
+           ch.notes[4] == 74);
+    memset(held, 0, sizeof held);
+    hold_note(held, 60);
+    hold_note(held, 58);
+    hold_note(held, 55);
+    assert(cs_resolve_easy_chord(held, 0, &ch, name) == 1);
+    assert(!strcmp(name, "C MinAdd9") && ch.count == 4 && ch.notes[1] == 63 && ch.notes[3] == 74);
+    {
+        static const struct { uint8_t notes[5]; const char *name; } D[] = {
+            {{60, 64, 67, 70, 74}, "C 9"},
+            {{60, 63, 67, 74}, "C MinAdd9"},
+            {{60, 65, 67, 70, 74}, "C 9sus4"},
+        };
+        uint32_t i, k;
+        for (i = 0; i < 3u; i++) {
+            uint8_t h9[16] = {0};
+            cs_chord_t d9;
+            char n9[16];
+            for (k = 0; k < 5u && D[i].notes[k]; k++)
+                hold_note(h9, D[i].notes[k]);
+            cs_detect_manual_chord(h9, &d9, n9);
+            assert(!strcmp(n9, D[i].name));
+        }
+    }
     printf("chord_scale: manual chord detection, Easy Chord offset, and voicings         ok\n");
 }
 
@@ -123,21 +176,21 @@ static void test_scale_keys_and_diatonic_pads(void)
     assert(cs_scale_key_note(4, 0, 2, SCALE_NAT_MINOR) == 53);
     assert(cs_scale_key_note(5, 0, 2, SCALE_NAT_MINOR) == 55);
 
-    /* Diatonic scale pads in C Major (root = 0, SCALE_MAJOR, VOICING_ROOT, FLAVOR_7THS):
+    /* Diatonic scale pads in C Major (root = 0, SCALE_MAJOR, FLAVOR_7THS):
      *   Bottom row P8 (degree I triad)  -> C Maj (48, 52, 55)
      *   Bottom row P9 (degree II triad) -> D Min (50, 53, 57)
      *   Top row P0 (degree I 7th)       -> C Maj7 (48, 52, 55, 59)
      *   Top row P4 (degree V 7th)       -> G 7 (55, 59, 62, 65) */
-    cs_scale_pad_chord(8, 0, 0, SCALE_MAJOR, VOICING_ROOT, FLAVOR_7THS, &ch, name);
+    cs_scale_pad_chord(8, 0, 0, SCALE_MAJOR, FLAVOR_7THS, &ch, name);
     assert(!strcmp(name, "C Maj") && ch.count == 3 && ch.notes[0] == 48 && ch.notes[1] == 52 && ch.notes[2] == 55);
 
-    cs_scale_pad_chord(9, 0, 0, SCALE_MAJOR, VOICING_ROOT, FLAVOR_7THS, &ch, name);
+    cs_scale_pad_chord(9, 0, 0, SCALE_MAJOR, FLAVOR_7THS, &ch, name);
     assert(!strcmp(name, "D Min") && ch.count == 3 && ch.notes[0] == 50 && ch.notes[1] == 53 && ch.notes[2] == 57);
 
-    cs_scale_pad_chord(0, 0, 0, SCALE_MAJOR, VOICING_ROOT, FLAVOR_7THS, &ch, name);
+    cs_scale_pad_chord(0, 0, 0, SCALE_MAJOR, FLAVOR_7THS, &ch, name);
     assert(!strcmp(name, "C Maj7") && ch.count == 4 && ch.notes[3] == 59);
 
-    cs_scale_pad_chord(4, 0, 0, SCALE_MAJOR, VOICING_ROOT, FLAVOR_7THS, &ch, name);
+    cs_scale_pad_chord(4, 0, 0, SCALE_MAJOR, FLAVOR_7THS, &ch, name);
     assert(!strcmp(name, "G 7") && ch.count == 4 && ch.notes[0] == 55 && ch.notes[3] == 65);
     printf("chord_scale: scale white-key mapping, black-key mute, and diatonic pads      ok\n");
 }

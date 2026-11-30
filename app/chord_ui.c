@@ -4,12 +4,12 @@
  * Lit keys are sounding MIDI notes, including voicings, strum and arp. When REC is armed they preview the
  * assignment instead. The Easy Chord diagram shows available modifier keys to the left of an example C root. */
 
-#define CH_UI_ACCENT APP_SPLASH_RGB
-#define CH_UI_MOD RGB(112, 205, 202)
-#define CH_UI_PAPER RGB(224, 226, 228)
-#define CH_UI_MUTED RGB(150, 155, 164)
-#define CH_UI_LINE RGB(38, 42, 48)
-#define CH_UI_RED RGB(248, 92, 84)
+#define CH_UI_ACCENT C_HI                /* the theme's (app.c theme_t) */
+#define CH_UI_MOD (thm->mod)
+#define CH_UI_PAPER (thm->key_white)
+#define CH_UI_MUTED C_GRAY
+#define CH_UI_LINE C_LINE
+#define CH_UI_RED (thm->red)
 
 /* The no-radio firmware is freestanding: do not require the Bluetooth shim's strlen/strcmp. */
 static unsigned chord_ui_length(const char *s)
@@ -28,6 +28,11 @@ static int chord_ui_equal(const char *a, const char *b)
 static void chord_ui_center(int y, const felucca_font_t *font, const char *text, uint16_t color)
 {
     cv_text((240 - text_w(font, text)) / 2, y, font, text, color);
+}
+
+static void chord_ui_center_at(int x, int y, const felucca_font_t *font, const char *text, uint16_t color)
+{
+    cv_text(x - text_w(font, text) / 2, y, font, text, color);
 }
 
 static int chord_ui_held(const uint8_t notes[16], int note)
@@ -57,6 +62,7 @@ static void chord_ui_keyboard(int x, int y, int w, int h, int first, int last,
     for (note = first; note <= last; note++)
         if (!ec_is_black(note))
             whites++;
+    cv_rect(x, y, w, h, thm->key_gap);   /* the gaps between the white keys */
     for (note = first; note <= last; note++) {
         int left, right, on;
         uint16_t color;
@@ -65,20 +71,20 @@ static void chord_ui_keyboard(int x, int y, int w, int h, int first, int last,
         left = x + index * w / whites;
         right = x + (++index) * w / whites;
         on = chord_ui_held(notes, note);
-        color = on ? CH_UI_ACCENT : CH_UI_PAPER;
-        if (tutorial && (note == 57 || note == 59))
+        color = on ? thm->key_on : CH_UI_PAPER;
+        if (tutorial && (note == 55 || note == 57 || note == 59))
             color = RGB(174, 211, 210);
         cv_rect(left, y, right - left - 1, h, color);
         if (on)
-            cv_rect(left + 2, y + h - 7, right - left - 5, 3, C_BLACK);
-        if (tutorial && (note == 57 || note == 59 || note == 60)) {
-            const char *label = note == 57 ? "7" : note == 59 ? "MAJ7" : "C";
+            cv_rect(left + 2, y + h - 7, right - left - 5, 3, thm->key_mark);
+        if (tutorial && (note == 55 || note == 57 || note == 59 || note == 60)) {
+            const char *label = note == 55 ? "9" : note == 57 ? "7" : note == 59 ? "MAJ7" : "C";
             cv_text((left + right - text_w(&FONT_T, label)) / 2, y + h - 20, &FONT_T, label, C_BLACK);
         } else if (!tutorial && note % 12 == 0) {
             char label[8];
             cs_note_name((uint32_t)note, label);
             if (text_w(&FONT_T, label) < right - left)
-                cv_text((left + right - text_w(&FONT_T, label)) / 2, y + h - 21, &FONT_T, label, C_BLACK);
+                cv_text((left + right - text_w(&FONT_T, label)) / 2, y + h - 21, &FONT_T, label, on ? thm->key_mark : C_BLACK);
         }
     }
     index = 0;
@@ -92,16 +98,16 @@ static void chord_ui_keyboard(int x, int y, int w, int h, int first, int last,
         center = x + index * w / whites;
         bw = w * 2 / (whites * 3);
         left = center - bw / 2;
-        color = chord_ui_held(notes, note) ? CH_UI_ACCENT : RGB(18, 21, 27);
+        color = chord_ui_held(notes, note) ? thm->key_on : thm->key_black;
         if (tutorial && (note == 56 || note == 58))
             color = RGB(53, 96, 100);
-        cv_rect(left - 1, y, bw + 2, bh + 1, C_BLACK);
+        cv_rect(left - 1, y, bw + 2, bh + 1, thm->key_gap);
         cv_rect(left, y, bw, bh, color);
         if (tutorial && (note == 56 || note == 58)) {
             const char *label = note == 56 ? "SUS4" : "MIN";
             cv_text(center - text_w(&FONT_T, label) / 2, y + 14, &FONT_T, label, C_WHITE);
         } else if (chord_ui_held(notes, note)) {
-            cv_rect(left + 2, y + bh - 7, bw - 4, 3, C_BLACK);
+            cv_rect(left + 2, y + bh - 7, bw - 4, 3, thm->key_mark);
         }
     }
 }
@@ -130,21 +136,21 @@ static void chord_ui_easy_help(const preset_t *pr)
     uint8_t example[16] = {0};
     example[60 >> 3] = 1u << (60 & 7);
     chord_ui_header(pr, "EASY CHORD");
-    chord_ui_center(42, &FONT_M, "C = C MAJOR", C_WHITE);
+    chord_ui_center(42, &FONT_M, "C = C MAJOR", T_FG);
 
-    cv_text(39, 77, &FONT_T, "MODIFIERS", CH_UI_MOD);
-    cv_line(58, 91, 121, 91, CH_UI_MOD);
-    cv_line(58, 91, 58, 96, CH_UI_MOD);
+    cv_text(48, 75, &FONT_XS, "MODIFIERS", CH_UI_MOD);
+    cv_line(50, 91, 121, 91, CH_UI_MOD);
+    cv_line(50, 91, 50, 96, CH_UI_MOD);
     cv_line(121, 91, 121, 96, CH_UI_MOD);
-    cv_text(140, 77, &FONT_T, "ROOT", CH_UI_ACCENT);
+    cv_text(136, 75, &FONT_XS, "ROOT", CH_UI_ACCENT);
     cv_line(151, 91, 151, 96, CH_UI_ACCENT);
 
-    /* F3 G3 A3 B3 C4 D4 E4: W2=A3, W1=B3, B2=G#3, B1=A#3, with C4 as the root. */
+    /* F3 G3 A3 B3 C4 D4 E4: W3=G3, W2=A3, W1=B3, B2=G#3, B1=A#3, with C4 as the root. The labels inside the keys are the
+     * one place FONT_T stays: nothing larger fits */
     chord_ui_keyboard(12, 99, 216, 69, 53, 64, example, 1);
     chord_ui_center(179, &FONT_XS, "Hold root + add a key on its left", CH_UI_MUTED);
-    chord_ui_center(204, &FONT_T, "SEQ REC > PAD: ASSIGN YOUR CHORD", CH_UI_MUTED);
-    cv_line(12, 221, 227, 221, CH_UI_LINE);
-    chord_ui_center(226, &FONT_T, "PLAY ANY KEY / PAD TO START", CH_UI_ACCENT);
+    chord_ui_center(201, &FONT_XS, "SEQ REC > PAD: ASSIGN", CH_UI_MUTED);
+    chord_ui_center(221, &FONT_B, "PLAY A KEY OR PAD", CH_UI_ACCENT);
 }
 
 static void chord_ui_performance(const preset_t *pr)
@@ -208,19 +214,18 @@ static void chord_ui_performance(const preset_t *pr)
     chord_ui_header(pr, ui.scale_on ? "EASY CHORD" : "CHORD");
     if (name[0]) {
         const felucca_font_t *font = text_w(&FONT_L, name) <= 216 ? &FONT_L : &FONT_M;
-        chord_ui_center(43, font, name, C_WHITE);
+        chord_ui_center(43, font, name, T_FG);
     } else {
-        chord_ui_center(45, &FONT_M, "PLAY A CHORD", C_WHITE);
+        chord_ui_center(45, &FONT_M, "PLAY A CHORD", T_FG);
     }
     if (!notes_line[0])
         copy_str(notes_line, sizeof notes_line, name[0] ? "LAST CHORD" : "Keys or assigned chord pads");
-    if (text_w(&FONT_T, notes_line) > 216) {
+    if (text_w(&FONT_XS, notes_line) > 216) {
         int_text((int32_t)active, notes_line);
         n = (int)chord_ui_length(notes_line);
         copy_str(notes_line + n, sizeof notes_line - (uint32_t)n, " NOTES");
     }
-    chord_ui_center(81, text_w(&FONT_XS, notes_line) <= 216 ? &FONT_XS : &FONT_T,
-                    notes_line, preview ? CH_UI_RED : CH_UI_MUTED);
+    chord_ui_center(81, &FONT_XS, notes_line, preview ? CH_UI_RED : CH_UI_MUTED);
     chord_ui_keyboard(12, 105, 216, 79, first, last, shown, 0);
 
     if (ui.chord_help == CHORD_HELP_ASSIGN) {
@@ -230,41 +235,31 @@ static void chord_ui_performance(const preset_t *pr)
         char ask[32] = "DELETE BANK ";
         int_text((int32_t)cb.active + 1, ask + 12);
         copy_str(ask + chord_ui_length(ask), sizeof ask - chord_ui_length(ask), "?");
-        cv_rect(12, 201, 216, 19, RGB(68, 27, 29));
-        chord_ui_center(203, &FONT_B, ask, CH_UI_RED);
-        chord_ui_center(225, &FONT_T, "< + > AGAIN: DELETE    < OR >: KEEP", CH_UI_MUTED);
+        cv_rect(12, 199, 216, 21, thm->prompt_bg);
+        chord_ui_center(201, &FONT_B, ask, CH_UI_RED);
+        chord_ui_center(223, &FONT_XS, "< + > AGAIN: DELETE", CH_UI_MUTED);
     } else if (ui.rec_arm == REC_ERASE) {
-        cv_rect(12, 201, 216, 19, RGB(68, 27, 29));
-        chord_ui_center(203, &FONT_B, "TAP PADS TO ERASE", CH_UI_RED);
-        chord_ui_center(225, &FONT_T, "SEQ REC: DONE", CH_UI_MUTED);
+        cv_rect(12, 199, 216, 21, thm->prompt_bg);
+        chord_ui_center(201, &FONT_B, "TAP PADS TO ERASE", CH_UI_RED);
+        chord_ui_center(223, &FONT_XS, "SEQ REC: DONE", CH_UI_MUTED);
     } else if (ui.rec_arm) {
-        cv_rect(12, 201, 216, 19, RGB(68, 27, 29));
-        chord_ui_center(203, &FONT_B, "TAP A PAD TO ASSIGN", CH_UI_RED);
-        chord_ui_center(225, &FONT_T, "SEQ REC: ERASE MODE", CH_UI_MUTED);
+        cv_rect(12, 199, 216, 21, thm->prompt_bg);
+        chord_ui_center(201, &FONT_B, "TAP A PAD TO ASSIGN", CH_UI_RED);
+        chord_ui_center(223, &FONT_XS, "SEQ REC: ERASE MODE", CH_UI_MUTED);
+    } else if (plat_ms() < ui.msg_until && !chord_ui_equal(ui.msg[0], "CHORD") &&
+               !chord_ui_equal(ui.msg[0], "SCALE ON")) {
+        /* a control's message, large: K1-K4's setting, the bank, a pad */
+        chord_ui_center(196, &FONT_XS, ui.msg[0], CH_UI_MUTED);
+        chord_ui_center(214, &FONT_B, ui.msg[1], CH_UI_ACCENT);
     } else {
-        unsigned p;
-        cv_text(12, 201, &FONT_T, "PADS", CH_UI_MUTED);
-        for (p = 0; p < SMK_NPADS; p++) {
-            uint16_t color = ui.pads_on >> p & 1u ? CH_UI_ACCENT :
-                cur_bank()[p].count ? CH_UI_MOD : CH_UI_LINE;
-            cv_rect(48 + (int)p * 11, 203, 8, 8, color);
-        }
-        if (plat_ms() < ui.msg_until && !chord_ui_equal(ui.msg[0], "CHORD") && !chord_ui_equal(ui.msg[0], "SCALE ON")) {
-            char message[50];
-            copy_str(message, sizeof message, ui.msg[0]);
-            n = (int)chord_ui_length(message);
-            copy_str(message + n, sizeof message - (uint32_t)n, "  ");
-            n = (int)chord_ui_length(message);
-            copy_str(message + n, sizeof message - (uint32_t)n, ui.msg[1]);
-            chord_ui_center(222, &FONT_T, message, CH_UI_ACCENT);
-        } else if (ui.scale_on && ui.page == PG_SCALE) {
-            /* Scale-page knob roles stay active. Easy Chord ignores the key, so only the voicing is shown. */
-            char label[32] = "K3 VOICE  ";
-            copy_str(label + 10, sizeof label - 10, CS_VOICING_NAMES[st.voicing]);
-            cv_text(12, 224, &FONT_T, label, CH_UI_MUTED);
-        } else {
-            cv_text(12, 224, &FONT_T, "SEQ REC: ASSIGN", CH_UI_MUTED);
-            cv_text(154, 224, &FONT_T, latch_active() ? "LATCH ON" : ui.scale_on ? "SCALE: VOICE" : "CHORD: EASY", CH_UI_MUTED);
+        /* K1-K4 as on the main view: their names and values */
+        int i;
+        for (i = 0; i < 4; i++) {
+            const char *kn;
+            char val[12];
+            top_knob(pr, i, &kn, val, sizeof val);
+            chord_ui_center_at(30 + i * 60, 196, &FONT_XS, kn, CH_UI_MUTED);
+            chord_ui_center_at(30 + i * 60, 214, &FONT_B, val, CH_UI_ACCENT);
         }
     }
 }
@@ -274,7 +269,7 @@ static void draw_chord_view(const preset_t *pr)
     int y;
     /* Two 120-row transfers fit the existing canvas; no full-screen framebuffer or added pool RAM. */
     for (y = 0; y < 240; y += 120) {
-        cv_begin(240, 120, C_BLACK);
+        cv_begin(240, 120, T_BG);
         cv_oy = -y;
         if (ui.chord_help == CHORD_HELP_EASY)
             chord_ui_easy_help(pr);

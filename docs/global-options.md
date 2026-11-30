@@ -1,12 +1,36 @@
 # Chad37 global options
 
-As built on 2026-11-18, read from `app/app.c` and `app/chord_scale.c`.
+As built on 2026-11-25, read from `app/app.c` and `app/chord_scale.c`.
 
 Global settings apply to the whole keyboard: changing preset doesn't change them. All of them are saved on the
 keyboard, about 2 seconds after the last change with nothing held, or right away with **SAVE**.
 
 On these pages a setting moves one step per knob detent (KNOB SPEED doesn't apply to them). Ranges stop at their
 ends; nothing wraps around.
+
+## 0. The mode knobs
+
+On the main view and the chord view, K1–K4 (knob bank 1) set the mode's settings directly, one step a detent,
+unless the preset's K1-K4 (the EDIT page's K8, kept with each preset) is at CC:
+
+| Mode | K1 | K2 | K3 | K4 |
+| :--- | :--- | :--- | :--- | :--- |
+| NOTE (CHORD and SCALE off) | Transpose (keys, -12..+12 semitones) | Velocity curve | Program (Program Change on the key channel, 1-128) | Key ch |
+| CHORD, EASY CHORD | Voicing | Strum dir | Strum (delay) | Spread |
+| SCALE | Key | Scale | Pad flavor | Voicing |
+| ARP on (over any mode) | BPM (2 a detent) | Rate | Mode | Gate (5 % a detent) |
+
+Notes already sounding keep going; the next chord, key or arp step plays with the new setting. Every setting here is
+also on its page: GLOBAL (strum, voicing, spread), Scale, ARP, EDIT (key channel), Hardware setup (curve); the arrows
+step the program too.
+
+- **Voicing** (ROOT, 1ST, 2ND, 3RD; ROOT): the inversion. A triad has no 3RD: it plays its 2ND.
+- **Transpose** (-12..+12; 0): the keys in NOTE and CHORD modes, in semitones. Easy Chord and SCALE keep their own key.
+  Saved. The program isn't: like the arrows', it starts at 1 each power-on.
+- **Spread** (CLOSE, OPEN, BASS, 2X; CLOSE): after the inversion. OPEN: the second-lowest note up an octave. BASS:
+  the lowest note again an octave below. 2X: every note again an octave below.
+
+Stores saved before 0.3 had one Voicing setting with SPREAD and 2X in it: they load as ROOT with Spread OPEN or 2X.
 
 ## 1. Global menu: strum & voice
 
@@ -16,8 +40,8 @@ Press **GLOBE** once.
 | :--- | :--- | :--- | :--- | :--- |
 | K1 | Strum | OFF, 5–120 ms in 5 ms steps | OFF | Delay between chord tones, for chord pads and Easy Chord. Doesn't block playing. |
 | K2 | Strum dir | UP, DOWN, ALT | UP | ALT alternates up and down on each strum. |
-| K3 | Voicing | ROOT, 1ST INV, 2ND INV, SPREAD, 2X | ROOT | Same setting as K3 on the Scale page. 2X adds the same chord an octave below. |
-| K4 | — | | | Free: the arp gate moved to the ARP page (K6). |
+| K3 | Voicing | ROOT, 1ST, 2ND, 3RD | ROOT | A mode knob in CHORD and SCALE. |
+| K4 | Spread | CLOSE, OPEN, BASS, 2X | CLOSE | A mode knob in CHORD. |
 | K6 | Chord pad ch | KEYS, 1–16 | KEYS | MIDI channel for chord pads in CHORD, EASY CHORD and SCALE (and their pressure, and the arp while only pads are held). KEYS follows the preset's key channel. Keys always stay on the key channel. With both set, the chord screen header reads `CH 1/2` (keys/pads). |
 
 **Surge XT Channel Split:** set Surge's scene mode to Channel Split with the split channel at 2. With keys on channel 1
@@ -32,11 +56,11 @@ Press **GLOBE** a second time; a third press returns to the main view.
 | K1 | Pedal | AUTO, OPEN, CLOSED, EXPR | AUTO | AUTO learns the pedal's resting position at start-up. OPEN / CLOSED force a sustain pedal's polarity. EXPR sends the jack as Expression (CC 11) on the key channel. |
 | K2 | K5 mode | CC+VOL, CC ONLY | CC+VOL | CC+VOL: K5 sends its CC and also sets the USB audio volume. CC ONLY: K5 only sends its CC. |
 | K3 | Curve | FACTORY, SOFT, HARD, FIXED | FACTORY | Key velocity curve. SOFT boosts light playing, HARD needs a harder strike, FIXED is always 100. |
-| K4 | Theme | GREEN, AMBER, CYAN, RED, MONO | AMBER | Screen accent colour. |
+| K4 | Theme | LIGHT, DARK, GREEN, CYAN, RED, MONO | LIGHT | LIGHT: the SMK-37 Elite's off-white, slate and orange, with orange black keys on the chord view's piano. DARK: black with orange. GREEN, CYAN, RED, MONO: dark with that accent. A 0.2 store's THEME carries over, AMBER (its default) becoming LIGHT. |
 | K6 | Pad min | OFF (1), 2–100 | OFF | Pad velocity floor: pad velocities are scaled into PAD MIN–127, keeping the dynamics. |
-| K7 | Knob speed | ACCEL, X1, X2, X4, X8 | ACCEL | Value steps per detent for every knob that sends its CC (K1–K4, K6–K16), in every preset. ACCEL follows the turn's speed, averaged over the last few detents: 1 a detent up to 6 detents a second, then 1 more for every 3 more a second (about 2 at 10 a second, 5.6 at 20), up to 12; fractions carry over. A pause over 200 ms or a turn back starts again at 1. K5 (a pot) and the settings pages' own knobs aren't affected. Older stores, which had no setting, load with ACCEL. |
+| K7 | Knob speed | ACCEL, X1, X2, X4, X8 | ACCEL | Value steps per detent for every knob that sends its CC (K1–K4 when they do, K6–K16), in every preset. ACCEL follows the turn's speed, averaged over the last few detents: 1 a detent up to 6 detents a second, then 1 more for every 3 more a second (about 2 at 10 a second, 5.6 at 20), up to 12; fractions carry over. A pause over 200 ms or a turn back starts again at 1. K5 (a pot) and the settings pages' own knobs aren't affected. Older stores, which had no setting, load with ACCEL. |
 
-K5's cell shows the USB audio volume, and K8's is empty. Along the bottom, in place of the keys and pads, the page
+K5's cell shows the USB audio volume. Along the bottom, in place of the keys and pads, the page
 shows four read-only values: **JACK** (raw pedal reading), **REST** (learned pedal rest), **ACTV**
 (sounding notes) and **PEND** (note-offs waiting to be sent).
 
@@ -46,13 +70,12 @@ These are also global and saved, but live on the mode pages.
 
 ### Scale page
 
-Press **SCALE**. In Easy Chord, SCALE opens it without leaving Easy Chord.
+Press **SCALE** (from CHORD or Easy Chord too: it switches to SCALE mode).
 
 | Knob | Setting | Options / range | Default | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | K1 | Key | C, C#, D … B | C | SCALE mode only; Easy Chord ignores it. |
 | K2 | Scale | MAJOR, NAT MIN, HARM MIN, DORIAN, PHRYGIAN, LYDIAN, MIXOLYDN, PENT MAJ, PENT MIN | MAJOR | SCALE mode's white keys and diatonic pads. |
-| K3 | Voicing | Same setting as GLOBAL K3 | ROOT | |
 | K4 | Pad flavor | TRIADS, 7THS, 9THS | 7THS | SCALE mode's top pad row. |
 
 ### ARP page
@@ -114,6 +137,7 @@ Press **EDIT**. These change with the preset.
 | K2 | Key ch | 1–16 | 1 | |
 | K3 | Pad ch | 1–16 | 2 (STOCK map) / 10 (DRUMS map) | |
 | K4 | Pad map | STOCK, DRUMS, V016 | STOCK | Changing it resets the pad notes to that map. |
+| K8 | K1-K4 | MODE, CC | MODE | MODE: on the main view and the chord view, K1–K4 are the mode knobs (section 0). CC: they send their CCs (48–51 on ch 6 by default) in every mode, as before 0.3. Knob bank 2 always sends CCs. Presets from before 0.3 load with MODE. |
 
 Each preset also holds its knob and fader CCs, channels and ranges. (Its old 16 pad chords are still saved but no
 longer played: the chord banks replaced them.) Defaults: K1–K8 on

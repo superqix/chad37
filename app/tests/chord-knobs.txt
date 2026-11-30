@@ -1,0 +1,354 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (C) 2026 Michael Wilson
+# K1-K4 on the main view (knob bank 1) follow the mode: TRANSPOSE, VELOCITY, PROGRAM and KEY CH in NOTE mode;
+# VOICING, STRUM (direction), DELAY (strum ms) and SPREAD in CHORD and EASY CHORD; KEY, SCALE, PADS (flavor) and
+# VOICING in SCALE; BPM, RATE, MODE and GATE while ARP is on. Each preset's K1-K4 (the EDIT page's K8) can put them
+# on their CCs in every mode. PATCH on the main view opens the monitor. Easy Chord's W3 (the third white key below the
+# root) adds the 9th. Also the review screenshots.
+wait 1200
+listen
+wait 30
+expect knob_fn 0
+expect voicing 0
+expect strum_ms 0
+expect spread 0
+expect transpose 0
+# a store from before 0.3, its one VOICING on SPREAD or 2X, loads as root position with that spread
+expect store_old_voicing 1
+
+# NOTE mode: K1 TRANSPOSE, a semitone a detent, on the big dial; no CC goes out. C4 plays D#4
+spin K1 3
+wait 30
+expect transpose 3
+expect knob0 0
+expect ov_kind 3
+expect ov_idx 0
+said TRANSPOSE
+shot note-knob.png
+out
+tapbed 12 100
+wait 60
+expect_out USB 90 3F 64
+# it stops at an octave either way
+spin K1 20
+wait 30
+expect transpose 12
+spin K1 -30
+wait 30
+expect transpose -12
+spin K1 12
+wait 30
+expect transpose 0
+# K2 VELOCITY: the curve; at FIXED a soft key plays 100
+spin K2 3
+wait 30
+expect vel_curve 3
+out
+tapbed 12 30
+wait 60
+expect_out USB 90 3C 64
+# K3 PROGRAM: Program Change on the key channel, a patch a detent (shown 1-128)
+out
+spin K3 5
+wait 30
+expect program 5
+expect_out USB C0 05 00
+# K4 KEY CH: the keys move to channel 3
+spin K4 2
+wait 30
+expect key_ch 3
+out
+tapbed 12 100
+wait 60
+expect_out USB 92 3C 64
+wait 1600
+shot main-note.png
+spin K2 -3
+spin K4 -2
+wait 30
+expect vel_curve 0
+expect key_ch 1
+
+# CHORD: VOICING, STRUM, DELAY (5 ms a detent), SPREAD; no CC goes out
+tap ENV
+wait 40
+expect chord_on 1
+expect scale_on 0
+spin K1 1
+wait 30
+expect voicing 1
+expect knob0 0
+said VOICING
+spin K2 2
+wait 30
+expect strum_dir 2
+spin K3 6
+wait 30
+expect strum_ms 30
+shot chord-view-knob.png
+spin K4 1
+wait 30
+expect spread 1
+# they stop at the ends
+spin K1 10
+wait 30
+expect voicing 3
+spin K1 -10
+spin K2 -2
+spin K3 -6
+spin K4 -1
+wait 30
+expect voicing 0
+expect strum_dir 0
+expect strum_ms 0
+expect spread 0
+# knob bank 2: K1 is K9 again, its CC (102 on ch 1)
+tap KNOB_BANK
+wait 30
+out
+spin K1 1
+wait 30
+expect_out USB B0 66 01
+expect voicing 0
+tap KNOB_BANK
+wait 30
+
+# EASY CHORD has CHORD's knobs. W3, the third white key below the root, adds the 9th: C4 with A3 (W2, the 7th) and
+# G3 (W3) is C 9 (C4 E4 G4 A#4 D5)
+tap ENV
+wait 40
+expect chord_on 1
+expect scale_on 1
+out
+keybed 12 down
+keybed 9 down
+keybed 7 down
+wait 40
+expect active_notes 5
+expect_out USB 90 3C 64
+expect_out USB 90 40 64
+expect_out USB 90 43 64
+expect_out USB 90 46 64
+expect_out USB 90 4A 64
+shot easy-dom9.png
+keybed 9 up
+keybed 7 up
+wait 40
+# C4 alone again: C Maj, D5 and A#4 off
+expect active_notes 3
+expect_out USB 80 4A 00
+keybed 12 up
+wait 40
+expect active_notes 0
+# C4 with A#3 (B1, minor) and G3: C MinAdd9 (C4 D#4 G4 D5)
+out
+keybed 12 down
+keybed 10 down
+keybed 7 down
+wait 40
+expect active_notes 4
+expect_out USB 90 3F 64
+expect_out USB 90 4A 64
+keybed 12 up
+keybed 10 up
+keybed 7 up
+wait 40
+expect active_notes 0
+spin K4 3
+wait 30
+expect spread 3
+spin K4 -3
+wait 1400
+shot chord-view.png
+
+# SCALE (SCALE from Easy Chord switches to it): KEY, SCALE, PADS, VOICING, on the big dial
+tap SEL
+wait 40
+expect chord_on 0
+expect scale_on 1
+expect page 3
+shot scale-page.png
+tap HOME
+wait 30
+expect page 0
+spin K1 2
+wait 30
+expect scale_root 2
+spin K2 1
+wait 30
+expect scale_type 1
+spin K3 -1
+wait 30
+expect pad_flavor 0
+spin K4 1
+wait 30
+expect voicing 1
+expect ov_kind 3
+expect ov_idx 3
+shot main-scale-knob.png
+# D natural minor's i pad (bottom row), 1st inversion: F3 A3 D4
+out
+tappad 8 100
+wait 60
+expect_out USB 90 35 64
+expect_out USB 90 39 64
+expect_out USB 90 3E 64
+# PADS at 9THS: the bottom row plays 7ths, D Min7, 1st inversion: F3 A3 C4 D4
+spin K3 2
+wait 30
+expect pad_flavor 2
+out
+tappad 8 100
+wait 60
+expect_out USB 90 35 64
+expect_out USB 90 39 64
+expect_out USB 90 3C 64
+expect_out USB 90 3E 64
+wait 1600
+shot main-scale.png
+
+# ARP on (here over SCALE): BPM (2 a detent), RATE, MODE, GATE (5 % a detent)
+tap ARP
+wait 30
+expect page 4
+tap HOME
+wait 30
+expect page 0
+spin K1 10
+wait 30
+expect arp_bpm 140
+spin K2 1
+wait 30
+expect arp_div 2
+spin K3 1
+wait 30
+expect arp_mode 1
+spin K4 -1
+wait 30
+expect arp_gate 70
+expect ov_kind 3
+shot main-arp-knob.png
+wait 1600
+shot main-arp.png
+tap ARP
+wait 30
+tap ARP
+wait 30
+expect arp_on 0
+
+# The EDIT page's K8, this preset's K1-K4, at CC: K1-K4 send their CCs, in SCALE mode too (K1: CC 48 on ch 6, from 0
+# to 3)
+tap EDIT
+wait 30
+expect page 1
+spin PRESET 1
+wait 30
+expect knob_fn 1
+shot edit-page-cc.png
+tap EDIT
+wait 30
+expect page 0
+out
+spin K1 3
+wait 30
+expect_out USB B5 30 03
+expect scale_root 2
+# Each preset keeps its own: preset 2 is still at MODE, its K1 SCALE's KEY again; back on preset 1, CC
+tap EDIT
+wait 30
+spin K1 1
+wait 30
+expect preset 2
+expect knob_fn 0
+tap EDIT
+wait 30
+spin K1 1
+wait 30
+expect scale_root 3
+tap EDIT
+wait 30
+spin K1 -1
+wait 30
+expect preset 1
+expect knob_fn 1
+tap EDIT
+wait 30
+spin K1 -1
+wait 30
+expect scale_root 3
+expect knob0 2
+wait 1600
+shot main-cc.png
+
+# PATCH on the main view opens the monitor; again, back to the main view
+tap HOME
+wait 30
+expect page 6
+shot monitor.png
+tap HOME
+wait 30
+expect page 0
+
+# The other pages, for review
+tap GLO
+wait 30
+expect page 2
+spin K4 2
+wait 30
+expect spread 2
+shot global-page.png
+tap HOME
+wait 30
+tap EDIT
+wait 30
+shot edit-page.png
+tap EDIT
+wait 30
+tap ARP
+wait 30
+shot arp-page.png
+tap ARP
+wait 30
+expect arp_on 0
+
+# THEME (the hardware page's K4): LIGHT, the default, then DARK
+expect theme 0
+tap GLO
+wait 30
+tap GLO
+wait 30
+spin K4 1
+wait 30
+expect theme 1
+shot hw-page-dark.png
+tap GLO
+wait 30
+wait 1600
+shot main-dark.png
+tap ENV
+wait 40
+tap ENV
+wait 40
+out
+keybed 12 down
+keybed 9 down
+keybed 7 down
+wait 40
+shot easy-dom9-dark.png
+keybed 12 up
+keybed 9 up
+keybed 7 up
+wait 40
+tap ENV
+wait 40
+
+# Saved: the settings and K1-K4's mode come back after a restart
+tap SAVE
+wait 100
+reboot
+wait 1200
+expect knob_fn 1
+expect spread 2
+expect scale_root 3
+expect arp_bpm 140
+expect theme 1

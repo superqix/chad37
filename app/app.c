@@ -4,9 +4,9 @@
  *   - 37-key velocity keybed, 16 velocity + pressure RGB pads, 2x8 endless encoders (KNOB BANK),
  *     2x4 faders (FADER BANK), pitch & mod wheels, sustain/expression pedal jack, and panel buttons.
  *   - 4 modes (ui.chord_on, ui.scale_on). CHORD (B_ENV) cycles CHORD -> EASY CHORD -> off; SCALE (B_SEL) turns
- *     SCALE on (and CHORD off), or in EASY CHORD opens and closes the Scale page, for its voicing (K3):
- *       1. NOTE  (0, 0): chromatic keys + stock/drum pads.
- *       2. CHORD (1, 0): chromatic keys with manual chord detection/latch + 16 custom chord pads.
+ *     SCALE on (and CHORD off). K1-K4 on the main view follow the mode (knob_set):
+ *       1. NOTE  (0, 0): chromatic keys (transposed) + stock/drum pads.
+ *       2. CHORD (1, 0): chromatic keys (transposed) with manual chord detection/latch + 16 custom chord pads.
  *       3. EASY  (1, 1): Easy Chord on keys (untransposed, shaped by Voicing) + 16 custom chord pads.
  *       4. SCALE (0, 1): white keys play notes in key (black keys muted) + 16 diatonic scale chord pads.
  *   - SEQ REC (B_REC) arms pad assignment in CHORD mode (blinking red pads) and disarms automatically on store.
@@ -86,7 +86,7 @@ enum { PAD_MAP_STOCK, PAD_MAP_DRUMS, PAD_MAP_V016, NPAD_MAPS };
 enum { PEDAL_AUTO, PEDAL_OPEN, PEDAL_CLOSED, PEDAL_EXPR, NPEDAL_MODES };
 enum { K5_CC_VOL, K5_CC_ONLY, NK5_MODES };
 enum { CURVE_FACTORY, CURVE_SOFT, CURVE_HARD, CURVE_FIXED, NCURVES };
-enum { PG_MAIN, PG_EDIT, PG_GLOBAL, PG_SCALE, PG_ARP, PG_HW, NPAGES };
+enum { PG_MAIN, PG_EDIT, PG_GLOBAL, PG_SCALE, PG_ARP, PG_HW, PG_MONITOR, NPAGES };
 enum { CHORD_HELP_NONE, CHORD_HELP_ASSIGN, CHORD_HELP_EASY };
 enum { REC_OFF, REC_ASSIGN, REC_ERASE };         /* SEQ REC in chord modes: off -> ASSIGN -> ERASE -> off */
 #define ACCEL_IDLE_MS 200u               /* ACCEL: a longer pause between detents starts a new turn, at 1 a detent */
@@ -94,6 +94,52 @@ enum { REC_OFF, REC_ASSIGN, REC_ERASE };         /* SEQ REC in chord modes: off 
 #define ACCEL_MAX 12                     /* ACCEL: the most a detent moves */
 #define TAP_N 5u                         /* tap tempo averages the last 4 gaps */
 #define TAP_RESET_MS 1600u               /* a longer pause starts a new count (under 40 BPM's 1500 ms) */
+
+/* --------------------------------------------------------------- theme --- */
+/* The screen's colours (HW page, K4 THEME). LIGHT, the default, is the SMK-37 Elite's own look: its off-white keys,
+ * slate case and orange knobs and black keys. DARK is black with orange, and GREEN, CYAN, RED and MONO are dark with
+ * their own accent. theme_set puts a theme's five steps in fm1-base's pal[] (C_LINE .. C_HI); the rest are T_* */
+typedef struct {
+    const char *name;
+    uint16_t bg, fg;                     /* the background, and titles and what is being touched */
+    uint16_t line, dim, gray, amb, hi;   /* pal[]: rules and cells, inactive, labels, secondary, values */
+    uint16_t track, body, ptr, cap;      /* a dial's unlit track, its body and pointer; a fader's cap */
+    uint16_t key_white, key_black, key_on, key_mark, key_gap;   /* the chord view's piano: a sounding key and its mark */
+    uint16_t mod, prompt_bg, red;        /* Easy Chord's modifier keys; SEQ REC's and DELETE BANK's prompt */
+} theme_t;
+enum { THEME_LIGHT, THEME_DARK, THEME_GREEN, THEME_CYAN, THEME_RED, THEME_MONO, NTHEMES };
+#define ELITE_ORANGE RGB(240, 84, 16)    /* the Elite's knobs, faders and black keys */
+#define ELITE_SLATE RGB(98, 106, 116)    /* its case */
+#define DARK_NEUTRALS RGB(34, 34, 40), RGB(74, 74, 82), RGB(150, 150, 158)
+#define DARK_REST(hi) RGB(34, 34, 40), RGB(34, 34, 40), C_WHITE, C_WHITE, RGB(224, 226, 228), RGB(18, 21, 27), hi, \
+                      C_BLACK, C_BLACK, RGB(112, 205, 202), RGB(68, 27, 29), RGB(248, 92, 84)
+static const theme_t THEMES[NTHEMES] = {
+    {"LIGHT", RGB(240, 241, 243), RGB(30, 34, 40),
+     RGB(220, 223, 227), RGB(160, 165, 172), ELITE_SLATE, RGB(196, 66, 8), ELITE_ORANGE,
+     RGB(204, 208, 213), ELITE_SLATE, C_WHITE, ELITE_SLATE,
+     C_WHITE, ELITE_ORANGE, RGB(54, 60, 68), C_WHITE, ELITE_SLATE,
+     RGB(16, 126, 126), RGB(250, 218, 210), RGB(196, 40, 28)},
+    {"DARK", C_BLACK, C_WHITE, DARK_NEUTRALS, RGB(226, 90, 24), RGB(255, 124, 48), DARK_REST(RGB(255, 124, 48))},
+    {"GREEN", C_BLACK, C_WHITE, DARK_NEUTRALS, RGB(80, 220, 120), RGB(150, 255, 175), DARK_REST(RGB(80, 220, 120))},
+    {"CYAN", C_BLACK, C_WHITE, DARK_NEUTRALS, RGB(60, 180, 235), RGB(150, 225, 255), DARK_REST(RGB(60, 180, 235))},
+    {"RED", C_BLACK, C_WHITE, DARK_NEUTRALS, RGB(232, 76, 60), RGB(255, 132, 112), DARK_REST(RGB(232, 76, 60))},
+    {"MONO", C_BLACK, C_WHITE, DARK_NEUTRALS, RGB(196, 196, 202), RGB(236, 236, 240), DARK_REST(RGB(196, 196, 202))},
+};
+/* 0.2's THEME (fm1-base's PALETTES: GREEN, AMBER, CYAN, RED, MONO) -> these; AMBER, its default, -> LIGHT, the new one */
+static const uint8_t THEME_OF_PALETTE[5] = {THEME_GREEN, THEME_LIGHT, THEME_CYAN, THEME_RED, THEME_MONO};
+static const theme_t *thm = &THEMES[THEME_LIGHT];
+#define T_BG (thm->bg)
+#define T_FG (thm->fg)
+
+static void theme_set(uint32_t i)
+{
+    thm = &THEMES[i % NTHEMES];
+    pal[0] = thm->line;
+    pal[1] = thm->dim;
+    pal[2] = thm->gray;
+    pal[3] = thm->amb;
+    pal[4] = thm->hi;
+}
 
 /* --------------------------------------------------------------- store --- */
 #define STORE_MAGIC 0x33445043u          /* "CPD3": every knob absolute, K7-K8 on CC 54-55, K9-K16 on CC 102-109 */
@@ -105,7 +151,7 @@ typedef struct {
     uint8_t key_ch;                      /* 0..15 (default 0 = Ch 1) */
     uint8_t pad_ch;                      /* 0..15 (default 1 = Ch 2 on Stock, 9 = Ch 10 on Drums) */
     uint8_t pad_map;                     /* PAD_MAP_* */
-    uint8_t rsv0;
+    uint8_t knob_fn;                     /* KNOB_FN_*: K1-K4 on the main view (EDIT K8; 0.3, was reserved: MODE) */
     uint8_t knob_cc[NBANK_KNOBS];
     uint8_t knob_ch[NBANK_KNOBS];
     uint8_t knob_rel[NBANK_KNOBS];
@@ -129,11 +175,11 @@ typedef struct {
     uint8_t pedal_mode;                  /* PEDAL_* */
     uint8_t k5_mode;                     /* K5_* */
     uint8_t vel_curve;                   /* CURVE_* */
-    uint8_t theme;                       /* 0..4 (PALETTES) */
+    uint8_t theme;                       /* THEME_* (before 0.3: fm1-base's PALETTES, THEME_OF_PALETTE) */
     /* Global device-wide musical settings (persist across preset changes) */
     uint8_t scale_root;                  /* 0..11 (C..B) */
     uint8_t scale_type;                  /* SCALE_* (0..8) */
-    uint8_t voicing;                     /* VOICING_* (0..4) */
+    uint8_t voicing;                     /* VOICING_*: the inversion (0..3; before 0.3 also SPREAD 3 and 2X 4) */
     uint8_t pad_flavor;                  /* FLAVOR_* (0..2, default FLAVOR_7THS) */
     uint8_t strum_ms;                    /* 0..120 ms per chord tone */
     uint8_t strum_dir;                   /* STRUM_* (0..2) */
@@ -147,14 +193,16 @@ typedef struct {
     /* Added 2026-11-14 after the presets, so a store saved before then loads (store_read) with these at 0 */
     uint8_t chord_pad_ch;                /* 0 = the key channel, 1..16 = the chord pads' own MIDI channel */
     uint8_t presets_used;                /* bit i: preset i+1 has been selected (lit red while PATCH is held) */
-    uint8_t rsv_tail[2];
+    /* Added for 0.3 in what was reserved, so older stores read 0 here (store_read) */
+    uint8_t spread_p1;                   /* SPREAD_* + 1 (K4); 0: saved before 0.3, voicing then held the spread */
+    int8_t transpose;                    /* the keys in NOTE and CHORD, -12..+12 semitones (0.3: K1 in NOTE mode) */
     /* Added 2026-11-17: the arp's rhythm. A store saved before then loads (store_read) with these at their defaults */
     uint8_t arp_swing;                   /* 50..75 %: the first step of each pair's share (50 = straight) */
     uint8_t arp_len;                     /* 1..16 pattern steps */
     uint16_t arp_rest;                   /* bit s: pattern step s+1 is a rest */
     uint16_t arp_accent;                 /* bit s: pattern step s+1 is accented */
     uint8_t knob_speed;                  /* KNOB_* (2026-11-18, in what was reserved: 0, ACCEL, in older stores) */
-    uint8_t rsv_tail2[1];
+    uint8_t rsv_tail2;                   /* reserved (0) */
 } presets_store_t;
 
 #define STORE_LEN_PRE_CHORD_CH ((uint32_t)__builtin_offsetof(presets_store_t, chord_pad_ch))
@@ -188,6 +236,28 @@ enum { SAVE_PRESETS = 1u, SAVE_BANKS = 2u };
  * how fast the knob turns: 1 a detent turned slowly, for fine moves, rising smoothly to 12 spun fast, for sweeps */
 enum { KNOB_ACCEL, KNOB_X1, KNOB_X2, KNOB_X4, KNOB_X8, NKNOB_SPEEDS };   /* ACCEL, the default, is 0: older stores */
 static const char *const KNOB_SPEED_N[NKNOB_SPEEDS] = {"ACCEL", "X1", "X2", "X4", "X8"};
+/* K1-K4 (EDIT page, K8, each preset's own): on the main view, with knob bank 1, the mode's settings (MODE: knob_set),
+ * or their CCs in every mode as before 0.3 (CC). Bank 2 and K5-K8 always send their CCs */
+enum { KNOB_FN_MODE, KNOB_FN_CC, NKNOB_FNS };
+static const char *const KNOB_FN_N[NKNOB_FNS] = {"MODE", "CC"};
+/* The mode knobs: what K1-K4 set on the main view (KNOB_FN_MODE, knob bank 1), by mode (knob_set) */
+enum { MK_VOICING, MK_STRUM_DIR, MK_STRUM_MS, MK_SPREAD, MK_KEY, MK_SCALE, MK_FLAVOR, MK_BPM, MK_RATE, MK_MODE, MK_GATE,
+       MK_TRANSPOSE, MK_VELOCITY, MK_PROGRAM, MK_KEY_CH, NMK };
+static const char *const MK_NAME[NMK] = {"VOICING", "STRUM", "DELAY", "SPREAD", "KEY", "SCALE", "PADS", "BPM", "RATE",
+                                         "MODE", "GATE", "TRANSPOSE", "VELOCITY", "PROGRAM", "KEY CH"};
+/* their CCs; NOTE mode; CHORD and EASY CHORD; SCALE; ARP on */
+enum { KS_CC, KS_NOTE, KS_CHORD, KS_SCALE, KS_ARP, NKS };
+static const uint8_t KNOB_SET[NKS][4] = {
+    {0},
+    {MK_TRANSPOSE, MK_VELOCITY, MK_PROGRAM, MK_KEY_CH},
+    {MK_VOICING, MK_STRUM_DIR, MK_STRUM_MS, MK_SPREAD},
+    {MK_KEY, MK_SCALE, MK_FLAVOR, MK_VOICING},
+    {MK_BPM, MK_RATE, MK_MODE, MK_GATE},
+};
+#define STRUM_STEP_MS 5
+#define STRUM_MAX_MS 120
+#define TRANSPOSE_MAX 12                 /* the keys' transpose in NOTE and CHORD modes: -12..+12 semitones */
+static const char *const CURVE_N[] = {"FACTORY", "SOFT", "HARD", "FIXED"};   /* CURVE_* */
 #define BANK_DEL_MS 5000u                /* an unanswered "DELETE BANK?" lapses after this */
 
 /* ------------------------------------------------------------------- UI --- */
@@ -262,20 +332,37 @@ static struct {
     uint32_t msg_until;
     uint8_t redraw;
     /* The big knob / fader shown over the main view's body while one moves (draw_overlay) */
-    uint8_t ov_kind;                     /* OV_NONE, OV_KNOB, OV_FADER */
-    uint8_t ov_idx;                      /* the knob (0..15) or fader (0..7), banks included */
+    uint8_t ov_kind;                     /* OV_NONE, OV_KNOB, OV_FADER, OV_CHORD */
+    uint8_t ov_idx;                      /* the knob (0..15) or fader (0..7), banks included, or mode knob K1-K4 (0..3) */
     uint8_t ov_draw;                     /* the overlay alone needs drawing again */
     uint32_t ov_until;                   /* plat_ms() it closes */
     uint32_t ov_step_at;                 /* plat_ms() of the last animation step */
     int32_t ov_pos, ov_goal;             /* the drawn position and the control's, 0..OV_FULL */
 } ui;
 
-enum { OV_NONE, OV_KNOB, OV_FADER };
+enum { OV_NONE, OV_KNOB, OV_FADER, OV_CHORD };
 #define OV_FULL 1024                     /* overlay position at the control's top */
 #define OV_MS 1500u                      /* the overlay stays this long after the last move */
 #define OV_STEP_MS 16u                   /* animation step: the drawn position halves its way to the control's */
 
 static preset_t *cur_preset(void) { return &st.presets[st.active_preset % NPRESETS]; }
+static uint8_t spread(void) { return (uint8_t)((st.spread_p1 - 1u) % NSPREADS); }      /* SPREAD_* (K4) */
+
+/* a chord as it plays: the inversion and spread on its tones */
+static void voice(cs_chord_t *c) { c->count = cs_apply_voicing(c->notes, c->count, st.voicing, spread()); }
+
+/* What K1-K4 are now (KS_*): their CCs on knob bank 2 and with the preset's KNOB_FN_CC; else the mode's: ARP's
+ * while it is on, then CHORD's (and EASY CHORD's), then SCALE's, then NOTE's */
+static int knob_set(void)
+{
+    if (cur_preset()->knob_fn != KNOB_FN_MODE || st.knob_bank)
+        return KS_CC;
+    if (ui.arp_on)
+        return KS_ARP;
+    if (ui.chord_on)
+        return KS_CHORD;
+    return ui.scale_on ? KS_SCALE : KS_NOTE;
+}
 
 /* Chord pads (CHORD, EASY CHORD, SCALE): their own channel when GLOBAL K6 sets one, else the key channel */
 static uint8_t chord_pad_channel(const preset_t *pr)
@@ -291,6 +378,15 @@ static void copy_str(char *dst, uint32_t max, const char *src)
         for (; i + 1u < max && src[i]; i++)
             dst[i] = src[i];
     dst[i] = 0;
+}
+
+/* the freestanding no-radio firmware has no strlen */
+static uint32_t app_strlen(const char *s)
+{
+    uint32_t n = 0;
+    while (s[n])
+        n++;
+    return n;
 }
 
 static void int_text(int32_t v, char *b)
@@ -378,10 +474,11 @@ static void store_defaults(void)
     st.pedal_mode = PEDAL_AUTO;
     st.k5_mode = K5_CC_VOL;
     st.vel_curve = CURVE_FACTORY;
-    st.theme = 1;                        /* AMBER */
+    st.theme = THEME_LIGHT;
     st.scale_root = 0;                   /* C */
     st.scale_type = SCALE_MAJOR;
     st.voicing = VOICING_ROOT;
+    st.spread_p1 = SPREAD_CLOSE + 1u;
     st.pad_flavor = FLAVOR_7THS;
     st.strum_ms = 0;
     st.strum_dir = STRUM_UP;
@@ -401,14 +498,16 @@ static int store_valid(const presets_store_t *s)
     uint32_t i, k;
     if (s->magic != STORE_MAGIC || s->active_preset >= NPRESETS || s->octave < -2 || s->octave > 2 ||
         s->knob_bank > 1 || s->fader_bank > 1 || s->pedal_mode >= NPEDAL_MODES || s->k5_mode >= NK5_MODES ||
-        s->vel_curve >= NCURVES || s->theme >= NPALETTES || s->scale_root >= 12 || s->scale_type >= NSCALES ||
-        s->voicing >= NVOICINGS || s->pad_flavor >= NFLAVORS || s->strum_ms > 120 || s->strum_dir >= NSTRUM_DIRS ||
+        s->vel_curve >= NCURVES || s->theme >= NTHEMES || s->scale_root >= 12 || s->scale_type >= NSCALES ||
+        s->voicing >= NVOICINGS || s->spread_p1 < 1u || s->spread_p1 > NSPREADS ||
+        s->transpose < -TRANSPOSE_MAX || s->transpose > TRANSPOSE_MAX ||
+        s->pad_flavor >= NFLAVORS || s->strum_ms > 120 || s->strum_dir >= NSTRUM_DIRS ||
         s->arp_bpm < 40 || s->arp_bpm > 240 || s->arp_div >= NARP_DIVS || s->arp_mode >= NARP_MODES ||
         s->arp_gate < 10 || s->arp_gate > 95 || s->arp_oct < 1 || s->arp_oct > 3 || s->pad_vel_min > 100)
         return 0;
     for (i = 0; i < NPRESETS; i++) {
         const preset_t *p = &s->presets[i];
-        if (p->key_ch > 15 || p->pad_ch > 15 || p->pad_map >= NPAD_MAPS)
+        if (p->key_ch > 15 || p->pad_ch > 15 || p->pad_map >= NPAD_MAPS || p->knob_fn >= NKNOB_FNS)
             return 0;
         for (k = 0; k < NBANK_KNOBS; k++)
             if (p->knob_cc[k] > 127 || p->knob_ch[k] > 15 || p->knob_rel[k] > 1 ||
@@ -456,6 +555,7 @@ static int store_migrate(presets_store_t *s)
 static int store_read(presets_store_t *s, int *grew)
 {
     int n = plat_store_load(OBJ_PRESETS, s, sizeof *s);
+    uint32_t i;
     *grew = 0;
     if (n == (int)STORE_LEN_PRE_CHORD_CH || n == (int)STORE_LEN_PRE_ARP_RHYTHM) {  /* older, shorter stores */
         memset((uint8_t *)s + n, 0, sizeof *s - (uint32_t)n);
@@ -468,6 +568,19 @@ static int store_read(presets_store_t *s, int *grew)
         s->chord_pad_ch = 0;
     if (s->knob_speed >= NKNOB_SPEEDS)
         s->knob_speed = KNOB_ACCEL;
+    if (s->spread_p1 == 0) {             /* saved before 0.3: one VOICING held SPREAD (3) and 2X (4) too */
+        static const uint8_t OLD_SPREAD[5] = {SPREAD_CLOSE, SPREAD_CLOSE, SPREAD_CLOSE, SPREAD_OPEN, SPREAD_2X};
+        s->spread_p1 = (uint8_t)((s->voicing < 5u ? OLD_SPREAD[s->voicing] : SPREAD_CLOSE) + 1u);
+        if (s->voicing >= 3u)
+            s->voicing = VOICING_ROOT;
+        s->theme = s->theme < 5u ? THEME_OF_PALETTE[s->theme] : THEME_LIGHT;   /* and THEME was fm1-base's */
+        *grew = 1;
+    }
+    if (s->transpose < -TRANSPOSE_MAX || s->transpose > TRANSPOSE_MAX)
+        s->transpose = 0;
+    for (i = 0; i < NPRESETS; i++)       /* K1-K4's MODE or CC, each preset's since 0.3 (0, MODE, in older stores) */
+        if (s->presets[i].knob_fn >= NKNOB_FNS)
+            s->presets[i].knob_fn = KNOB_FN_MODE;
     if (s->arp_swing < CS_ARP_SWING_MIN || s->arp_swing > CS_ARP_SWING_MAX || s->arp_len < 1 ||
         s->arp_len > CS_ARP_STEPS)
         arp_rhythm_defaults(s);
@@ -482,7 +595,7 @@ static void store_load(void)
     if (!ok || !store_valid(&st))
         store_defaults();
     st.presets_used |= (uint8_t)(1u << (st.active_preset % NPRESETS));   /* the one in use counts (not saved alone) */
-    palette_set(st.theme);
+    theme_set(st.theme);
 }
 
 static int banks_valid(const chord_banks_t *b)
@@ -673,6 +786,8 @@ static void show_control(uint8_t kind, uint8_t idx, const char *name, int32_t v)
     ui.ov_idx = idx;
     ui.ov_until = plat_ms() + OV_MS;
     ui.ov_draw = 1;
+    if (kind == OV_KNOB && idx % NKNOBS < 4u && knob_set() == KS_CC)
+        ui.redraw = 1;                   /* one of the main view's K1-K4: its value in the footer too */
 }
 
 static int say_chord_help(void)
@@ -778,9 +893,9 @@ static void keys_input(void)
         ui.keys_on = now;
         build_raw_key_mask(now, raw_held);
         /* Untransposed: the key (st.scale_root) is SCALE mode's, so C plays C */
-        if (cs_resolve_easy_chord(raw_held, 0, VOICING_ROOT, &ec, cname)) {
+        if (cs_resolve_easy_chord(raw_held, 0, &ec, cname)) {
             ui.latched_chord = ec;                                   /* unvoiced; played with the voicing */
-            ec.count = cs_apply_voicing(ec.notes, ec.count, st.voicing);
+            voice(&ec);
             copy_str(ui.chord_name, sizeof ui.chord_name, cname);
             copy_str(ui.last_ctrl, sizeof ui.last_ctrl, cname);
             ui.last_val = ui.last_key_vel;
@@ -815,7 +930,7 @@ static void keys_input(void)
             if (!ui.chord_on && ui.scale_on)
                 mapped = cs_scale_key_note(k, st.octave, st.scale_root, st.scale_type);
             else
-                mapped = clamp(KEY_NOTE0 + (int32_t)k + 12 * st.octave, 0, 127);
+                mapped = clamp(KEY_NOTE0 + (int32_t)k + 12 * st.octave + st.transpose, 0, 127);
 
             if (mapped < 0) {            /* black key muted in Scale-only mode */
                 ui.key_note[k] = 0xFFu;
@@ -1019,10 +1134,10 @@ static void pads_input(void)
                     cs_chord_format_name(&c_play, cname);
                 } else {                 /* Diatonic scale chord pads (SCALE-only mode) */
                     cs_scale_pad_chord(p, st.octave, st.scale_root, st.scale_type,
-                                       VOICING_ROOT, st.pad_flavor, &c_play, cname);
+                                       st.pad_flavor, &c_play, cname);
                     ui.latched_chord = c_play;                       /* unvoiced, as SEQ REC stores it */
                 }
-                c_play.count = cs_apply_voicing(c_play.notes, c_play.count, st.voicing);
+                voice(&c_play);
                 copy_str(ui.chord_name, sizeof ui.chord_name, cname);
                 copy_str(ui.last_ctrl, sizeof ui.last_ctrl, cname);
                 ui.last_val = (int32_t)vel;
@@ -1123,7 +1238,7 @@ static void arp_service(uint32_t now_ms)
     if (ui.keys_on) {
         if (ui.chord_on && ui.scale_on && ui.latched_chord.count > 0) {
             held = ui.latched_chord;
-            held.count = cs_apply_voicing(held.notes, held.count, st.voicing);
+            voice(&held);
         } else {
             uint32_t k;
             for (k = 0; k < SMK_NKEYBED && held.count < CS_MAX_NOTES; k++)
@@ -1220,6 +1335,13 @@ static void page_knob_turn(int idx, int32_t e)
                 mark_dirty();
             }
             app_say("PAD MAP", MAP_N[m]);
+        } else if (idx == 7) {           /* this preset's K1-K4: the mode's settings or their CCs */
+            int32_t fn = clamp((int32_t)pr->knob_fn + e, 0, NKNOB_FNS - 1);
+            if (fn != pr->knob_fn) {
+                pr->knob_fn = (uint8_t)fn;
+                mark_dirty();
+            }
+            app_say("K1-K4", KNOB_FN_N[fn]);
         }
     } else if (ui.page == PG_SCALE) {
         if (idx == 0) {
@@ -1238,14 +1360,6 @@ static void page_knob_turn(int idx, int32_t e)
                 mark_dirty();
             }
             app_say("SCALE", CS_SCALE_NAMES[st.scale_type]);
-        } else if (idx == 2) {
-            int32_t v = clamp((int32_t)st.voicing + e, 0, NVOICINGS - 1);
-            if (v != st.voicing) {
-                all_notes_off();
-                st.voicing = (uint8_t)v;
-                mark_dirty();
-            }
-            app_say("VOICING", CS_VOICING_NAMES[st.voicing]);
         } else if (idx == 3) {
             int32_t f = clamp((int32_t)st.pad_flavor + e, 0, NFLAVORS - 1);
             if (f != st.pad_flavor) {
@@ -1332,6 +1446,14 @@ static void page_knob_turn(int idx, int32_t e)
                 mark_dirty();
             }
             app_say("VOICING", CS_VOICING_NAMES[st.voicing]);
+        } else if (idx == 3) {
+            int32_t s = clamp((int32_t)spread() + e, 0, NSPREADS - 1);
+            if (s != spread()) {
+                all_notes_off();
+                st.spread_p1 = (uint8_t)(s + 1);
+                mark_dirty();
+            }
+            app_say("SPREAD", CS_SPREAD_NAMES[spread()]);
         } else if (idx == 5) {
             int32_t c = clamp((int32_t)st.chord_pad_ch + e, 0, 16);
             if (c != st.chord_pad_ch) {
@@ -1364,21 +1486,22 @@ static void page_knob_turn(int idx, int32_t e)
             }
             app_say("K5 MODE", K5_N[m]);
         } else if (idx == 2) {
-            static const char *const CRV_N[NCURVES] = {"FACTORY", "SOFT", "HARD", "FIXED"};
             int32_t c = clamp((int32_t)st.vel_curve + e, 0, NCURVES - 1);
             if (c != st.vel_curve) {
                 st.vel_curve = (uint8_t)c;
                 mark_dirty();
             }
-            app_say("CURVE", CRV_N[c]);
+            app_say("CURVE", CURVE_N[c]);
         } else if (idx == 3) {
-            int32_t t = clamp((int32_t)st.theme + e, 0, (int32_t)NPALETTES - 1);
+            int32_t t = clamp((int32_t)st.theme + e, 0, NTHEMES - 1);
             if (t != st.theme) {
                 st.theme = (uint8_t)t;
-                palette_set(st.theme);
+                theme_set(st.theme);
+                lcd_fill(0, 0, 240, 240, T_BG);  /* the strips' gaps too, which nothing else draws */
+                ui.redraw = 1;
                 mark_dirty();
             }
-            app_say("THEME", PALETTES[st.theme].name);
+            app_say("THEME", THEMES[st.theme % NTHEMES].name);
         } else if (idx == 5) {
             int32_t m = clamp((int32_t)(st.pad_vel_min > 1u ? st.pad_vel_min : 1u) + e, 1, 100);
             if (m != st.pad_vel_min) {
@@ -1395,6 +1518,146 @@ static void page_knob_turn(int idx, int32_t e)
             app_say("KNOB SPEED", KNOB_SPEED_N[k]);
         }
     }
+}
+
+/* K1-K4 set the mode's settings (knob_set) on the main view and the monitor, the chord view included */
+static int mode_knobs_on(void)
+{
+    return knob_set() != KS_CC && (ui.page == PG_MAIN || ui.page == PG_MONITOR);
+}
+
+static int arp_ext_clock(void) { return ui.arp.ext_clk_last_ms && plat_ms() - ui.arp.ext_clk_last_ms < 500u; }
+
+/* mode knob setting f (MK_*) as a step, 0..its last (*last) */
+static int32_t mk_step(int f, int32_t *last)
+{
+    switch (f) {
+    case MK_VOICING: *last = NVOICINGS - 1; return st.voicing;
+    case MK_STRUM_DIR: *last = NSTRUM_DIRS - 1; return st.strum_dir;
+    case MK_STRUM_MS: *last = STRUM_MAX_MS / STRUM_STEP_MS; return st.strum_ms / STRUM_STEP_MS;
+    case MK_SPREAD: *last = NSPREADS - 1; return spread();
+    case MK_KEY: *last = 11; return st.scale_root;
+    case MK_SCALE: *last = NSCALES - 1; return st.scale_type;
+    case MK_FLAVOR: *last = NFLAVORS - 1; return st.pad_flavor;
+    case MK_BPM: *last = (240 - 40) / 2; return (st.arp_bpm - 40) / 2;
+    case MK_RATE: *last = NARP_DIVS - 1; return st.arp_div;
+    case MK_MODE: *last = NARP_MODES - 1; return st.arp_mode;
+    case MK_GATE: *last = (95 - 10) / 5; return (st.arp_gate - 10) / 5;
+    case MK_TRANSPOSE: *last = 2 * TRANSPOSE_MAX; return st.transpose + TRANSPOSE_MAX;
+    case MK_VELOCITY: *last = NCURVES - 1; return st.vel_curve;
+    case MK_PROGRAM: *last = 127; return ui.program;
+    default: *last = 15; return cur_preset()->key_ch & 15u;
+    }
+}
+
+static void mk_set(int f, int32_t v)
+{
+    switch (f) {
+    case MK_VOICING: st.voicing = (uint8_t)v; break;
+    case MK_STRUM_DIR: st.strum_dir = (uint8_t)v; break;
+    case MK_STRUM_MS: st.strum_ms = (uint8_t)(v * STRUM_STEP_MS); break;
+    case MK_SPREAD: st.spread_p1 = (uint8_t)(v + 1); break;
+    case MK_KEY: st.scale_root = (uint8_t)v; break;
+    case MK_SCALE: st.scale_type = (uint8_t)v; break;
+    case MK_FLAVOR: st.pad_flavor = (uint8_t)v; break;
+    case MK_BPM: st.arp_bpm = (uint8_t)(40 + v * 2); break;
+    case MK_RATE: st.arp_div = (uint8_t)v; break;
+    case MK_MODE: st.arp_mode = (uint8_t)v; break;
+    case MK_GATE: st.arp_gate = (uint8_t)(10 + v * 5); break;
+    case MK_TRANSPOSE: st.transpose = (int8_t)(v - TRANSPOSE_MAX); break;
+    case MK_VELOCITY: st.vel_curve = (uint8_t)v; break;
+    case MK_PROGRAM:                     /* the synth's patch, as the arrows pick it: Program Change on the key channel */
+        ui.program = (uint8_t)v;
+        send(0xC0u | (cur_preset()->key_ch & 15u), (uint32_t)v, 0u);
+        break;
+    default: cur_preset()->key_ch = (uint8_t)v; break;   /* held keys end on the channel they started on */
+    }
+}
+
+/* mode knob setting f as the screen shows it: "1ST", "UP", "30 MS", "OPEN", "D", "DORIAN", "7THS", "120", "75%" */
+static void mk_text(int f, char *t, uint32_t max)
+{
+    switch (f) {
+    case MK_VOICING: copy_str(t, max, CS_VOICING_NAMES[st.voicing % NVOICINGS]); break;
+    case MK_STRUM_DIR: copy_str(t, max, CS_STRUM_DIR_NAMES[st.strum_dir % NSTRUM_DIRS]); break;
+    case MK_SPREAD: copy_str(t, max, CS_SPREAD_NAMES[spread()]); break;
+    case MK_KEY: copy_str(t, max, CS_ROOT_NAMES[st.scale_root % 12u]); break;
+    case MK_SCALE: copy_str(t, max, CS_SCALE_NAMES[st.scale_type % NSCALES]); break;
+    case MK_FLAVOR: copy_str(t, max, CS_FLAVOR_NAMES[st.pad_flavor % NFLAVORS]); break;
+    case MK_RATE: copy_str(t, max, CS_ARP_DIV_NAMES[st.arp_div % NARP_DIVS]); break;
+    case MK_MODE: copy_str(t, max, CS_ARP_MODE_NAMES[st.arp_mode % NARP_MODES]); break;
+    case MK_BPM:
+        if (arp_ext_clock())
+            copy_str(t, max, "EXT");
+        else
+            int_text(st.arp_bpm, t);
+        break;
+    case MK_GATE:
+        int_text(st.arp_gate, t);
+        copy_str(t + app_strlen(t), max - app_strlen(t), "%");
+        break;
+    case MK_TRANSPOSE:                   /* "+3", "0", "-5" */
+        if (st.transpose > 0) {
+            t[0] = '+';
+            int_text(st.transpose, t + 1);
+        } else {
+            int_text(st.transpose, t);
+        }
+        break;
+    case MK_VELOCITY: copy_str(t, max, CURVE_N[st.vel_curve % NCURVES]); break;
+    case MK_PROGRAM: int_text((int32_t)ui.program + 1, t); break;
+    case MK_KEY_CH: int_text((int32_t)(cur_preset()->key_ch & 15u) + 1, t); break;
+    default:
+        if (!st.strum_ms) {
+            copy_str(t, max, "OFF");
+        } else {
+            int_text(st.strum_ms, t);
+            copy_str(t + app_strlen(t), max - app_strlen(t), " MS");
+        }
+    }
+}
+
+/* K1-K4 (i, 0..3) as mode knobs: their setting now, its name and its text */
+static int ck_fn(int i) { return KNOB_SET[knob_set()][i & 3]; }
+static const char *ck_name(int i) { return MK_NAME[ck_fn(i)]; }
+static int32_t ck_step(int i, int32_t *last) { return mk_step(ck_fn(i), last); }
+static void ck_text(int i, char *t, uint32_t max) { mk_text(ck_fn(i), t, max); }
+
+/* A mode knob moved: on the main view the big dial, stepping through the setting; elsewhere the header's message,
+ * or the chord view's */
+static void show_chord_knob(int k, const char *name, const char *t)
+{
+    int32_t last, step = ck_step(k, &last);
+    copy_str(ui.last_ctrl, sizeof ui.last_ctrl, name);
+    ui.last_val = step;
+    if (!ov_applies()) {
+        app_say(name, t);
+        return;
+    }
+    if (ann_on())
+        ann_say(name, t, ANN_NOW);
+    ui.ov_goal = last ? step * OV_FULL / last : 0;
+    if (ui.ov_kind != OV_CHORD || ui.ov_idx != k)
+        ui.ov_pos = ui.ov_goal;
+    ui.ov_kind = OV_CHORD;
+    ui.ov_idx = (uint8_t)k;
+    ui.ov_until = plat_ms() + OV_MS;
+    ui.redraw = 1;                       /* the footer's value under the dial too */
+}
+
+/* K1-K4 as mode knobs: one step a detent, stopping at the ends. Notes already sounding keep going (and end cleanly);
+ * the next chord, key or arp step plays with the new setting */
+static void mode_knob_turn(int k, int32_t e)
+{
+    int32_t last, v = ck_step(k, &last), nv = clamp(v + e, 0, last);
+    char t[12];
+    if (nv != v) {                       /* at an end, nothing more: no Program Change again */
+        mk_set(ck_fn(k), nv);
+        if (ck_fn(k) != MK_PROGRAM)      /* the program is this session's (as the arrows'), not saved */
+            mark_dirty();
+    }
+    ck_text(k, t, sizeof t);
+    show_chord_knob(k, ck_name(k), t);
 }
 
 /* encoder i's detents (e) -> value steps at KNOB SPEED. ACCEL: the knob's speed (detents since its last move over the
@@ -1475,9 +1738,15 @@ static void knobs_input(void)
             e = plat_enc(KNOB_ROLE[i]);
             if (!e)
                 continue;
-            if (ui.page != PG_MAIN && (i < 4 || ((ui.page == PG_HW || ui.page == PG_GLOBAL) && i == 5) ||
-                                        (ui.page == PG_HW && i == 6) || (ui.page == PG_ARP && i >= 5))) {
-                /* K6: PAD MIN on HW, CHORD PAD CH on GLOBAL; K7: KNOB SPEED on HW; K6-K8: GATE, SWING, STEPS on ARP */
+            if (i < 4 && mode_knobs_on()) {
+                mode_knob_turn(i, e);
+                continue;
+            }
+            if (ui.page != PG_MAIN && ui.page != PG_MONITOR &&
+                (i < 4 || ((ui.page == PG_HW || ui.page == PG_GLOBAL) && i == 5) ||
+                 (ui.page == PG_HW && i == 6) || (ui.page == PG_EDIT && i == 7) || (ui.page == PG_ARP && i >= 5))) {
+                /* K6: PAD MIN on HW, CHORD PAD CH on GLOBAL; K7: KNOB SPEED on HW; K8: K1-K4 on EDIT; K6-K8: GATE,
+                 * SWING, STEPS on ARP */
                 page_knob_turn(i, e);
                 continue;
             }
@@ -1638,7 +1907,7 @@ static void tap_tempo(uint32_t now)
 
 static void page_set(int pg)
 {
-    static const char *const PG_NAME[NPAGES] = {"MAIN", "EDIT", "GLOBAL", "SCALE", "ARP", "SETUP"};
+    static const char *const PG_NAME[NPAGES] = {"MAIN", "EDIT", "GLOBAL", "SCALE", "ARP", "SETUP", "MONITOR"};
     pg = (pg % NPAGES + NPAGES) % NPAGES;
     if (pg != (int)ui.page) {
         ui.page = (uint8_t)pg;
@@ -1756,14 +2025,10 @@ static void buttons_input(void)
         ui.redraw = 1;
     }
 
-    /* SCALE (B_SEL): in EASY CHORD, opens and closes the Scale page (its voicing). Otherwise turns SCALE mode on (CHORD
-     * off) and opens PG_SCALE; on PG_SCALE already, turns it off */
+    /* SCALE (B_SEL): turns SCALE mode on (CHORD and EASY CHORD off) and opens PG_SCALE; on PG_SCALE already, turns it
+     * off. (Before 0.3, in EASY CHORD it opened the Scale page for the voicing, which K1 now sets) */
     if (down & (1u << B_SEL)) {
-        if (ui.chord_on && ui.scale_on) {
-            ui.page = ui.page == PG_SCALE ? PG_MAIN : PG_SCALE;
-            if (ui.page == PG_SCALE)
-                app_say("VOICING", CS_VOICING_NAMES[st.voicing]);
-        } else if (!ui.scale_on) {
+        if (ui.chord_on || !ui.scale_on) {
             all_notes_off();
             ui.chord_on = 0;
             ui.rec_arm = 0;
@@ -1866,8 +2131,8 @@ static void buttons_input(void)
     /* Page & function buttons */
     if (down & (1u << B_HOME))
         ui.home_combo = 0;
-    if ((up & (1u << B_HOME)) && !ui.home_combo)
-        page_set(PG_MAIN);
+    if ((up & (1u << B_HOME)) && !ui.home_combo)          /* PATCH: the main view; there already, the monitor */
+        page_set(ui.page == PG_MAIN ? PG_MONITOR : PG_MAIN);
     if (down & (1u << B_EDIT))
         page_set(ui.page == PG_EDIT ? PG_MAIN : PG_EDIT);
     if (down & (1u << B_GLO))
@@ -2028,6 +2293,8 @@ static void update_leds(uint32_t now_ms)
         b |= 1u << B_EDIT;
     if (ui.page == PG_GLOBAL || ui.page == PG_HW)
         b |= 1u << B_GLO;
+    if (ui.page == PG_MONITOR)
+        b |= 1u << B_HOME;
     if (ui.dirty)
         b |= 1u << B_SAVE;
     if (ui.btn & (1u << B_PLAY))
@@ -2095,51 +2362,80 @@ void app_splash(void)
 }
 
 /* --------------------------------------------------------------------- UI --- */
+/* Text on the screens: nothing in FONT_T (12 px) but the C labels inside the piano's keys; labels in FONT_XS, values
+ * in FONT_B or larger */
 static void value_cell(int32_t x, int32_t y, const char *label, int32_t v, int is_rel)
 {
     char t[12];
-    cv_text(x, y, &FONT_XS, label, C_GRAY);
+    int32_t vx = cv_text(x, y, &FONT_XS, label, C_GRAY) + 4;
     if (is_rel) {
-        cv_text(x + 26, y, &FONT_XS, "REL", C_AMB);
+        cv_text(vx, y, &FONT_B, "REL", C_AMB);
     } else {
         int_text(v, t);
-        cv_text(x + 26, y, &FONT_XS, t, C_HI);
+        cv_text(vx, y, &FONT_B, t, C_HI);
     }
 }
 
+/* a page's setting: its knob and name, and its value as large as fits the cell */
 static void choice_cell(int32_t x, int32_t y, const char *label, const char *val)
 {
-    cv_rect(x, y, 56, 36, C_LINE);
+    cv_rect(x, y, 56, 40, C_LINE);
     cv_text(x + 4, y + 3, &FONT_XS, label, C_GRAY);
-    cv_text(x + 4, y + 19, &FONT_XS, val, C_HI);
+    cv_text(x + 4, y + 21, text_w(&FONT_B, val) <= 50 ? &FONT_B : &FONT_XS, val, C_HI);
+}
+
+/* a setting cell with no setting yet: the knob's name, dim */
+static void empty_cell(int32_t x, int32_t y, const char *label)
+{
+    cv_rect(x, y, 56, 40, C_LINE);
+    cv_text(x + 4, y + 3, &FONT_XS, label, C_DIM);
+}
+
+static void center_text(int32_t cx, int32_t y, const felucca_font_t *f, const char *s, uint16_t c)
+{
+    cv_text(cx - text_w(f, s) / 2, y, f, s, c);
 }
 
 static void draw_header(const preset_t *pr)
 {
-    cv_begin(240, 32, C_BLACK);
+    cv_begin(240, 32, T_BG);
     if (plat_ms() < ui.msg_until) {
-        int32_t x = cv_text(8, 6, &FONT_B, ui.msg[0], C_WHITE);
+        int32_t x = cv_text(8, 6, &FONT_B, ui.msg[0], T_FG);
         cv_text(x + 8, 6, &FONT_B, ui.msg[1], C_HI);
     } else {
-        int32_t x = cv_text(8, 6, &FONT_B, pr->name, C_WHITE);
+        /* the preset on the left; on the right, right to left: Bluetooth, ARP, the mode, the octave when shifted */
+        char oct[8];
+        const char *mode = ui.rec_arm ? "REC" : latch_active() ? "LATCH" : ui.chord_on && ui.scale_on ? "EASY" :
+                           ui.chord_on ? "CHORD" : ui.scale_on ? "SCALE" : "";
+        int32_t x = cv_text(8, 6, &FONT_B, pr->name, T_FG), r = FM1B_BLE ? 222 : 232;
         if (ui.dirty)
-            x = cv_text(x + 2, 6, &FONT_B, "*", C_AMB);
-        if (ui.rec_arm) {
-            cv_text(96, 9, &FONT_XS, "REC PAD", C_WHITE);
-        } else {
-            cv_text(92, 9, &FONT_T, latch_active() ? "LAT" : ui.chord_on ? "CHD" : "", C_HI);
-            cv_text(114, 9, &FONT_T, ui.scale_on ? "SCL" : "", C_HI);
-            cv_text(136, 9, &FONT_T, ui.arp_on ? "ARP" : (st.knob_bank ? "K9" : "K1"), ui.arp_on || st.knob_bank ? C_HI : C_GRAY);
-        }
-        cv_text(172, 9, &FONT_XS, st.fader_bank ? "F5-8" : "F1-4", st.fader_bank ? C_HI : C_GRAY);
+            cv_text(x + 2, 6, &FONT_B, "*", C_AMB);
         if (FM1B_BLE)
-            cv_text(212, 9, &FONT_XS, "BLE", ui.ble_conn ? C_HI : C_DIM);
+            cv_rect(226, 12, 7, 7, ui.ble_conn ? C_HI : C_LINE);
+        if (ui.arp_on) {
+            r -= text_w(&FONT_B, "ARP");
+            cv_text(r, 6, &FONT_B, "ARP", C_HI);
+            r -= 10;
+        }
+        if (mode[0]) {
+            r -= text_w(&FONT_B, mode);
+            cv_text(r, 6, &FONT_B, mode, ui.rec_arm ? T_FG : C_HI);
+            r -= 10;
+        }
+        if (st.octave) {
+            copy_str(oct, sizeof oct, st.octave > 0 ? "OCT+" : "OCT");
+            int_text(st.octave, oct + app_strlen(oct));
+            r -= text_w(&FONT_B, oct);
+            cv_text(r, 6, &FONT_B, oct, C_AMB);
+        }
     }
     cv_line(0, 31, 239, 31, C_LINE);
     cv_blit(0, 0);
 }
 
-static void draw_main_body(const preset_t *pr)
+/* The monitor (PATCH on the main view): what the main view showed before 0.3. The last message, the knobs, faders,
+ * wheels, pedal and volume, with the keys and pads in the footer */
+static void draw_monitor_body(const preset_t *pr)
 {
     static const char *const KN[NBANK_KNOBS] = {
         "K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8",
@@ -2151,14 +2447,14 @@ static void draw_main_body(const preset_t *pr)
     uint32_t b, kbase = (uint32_t)st.knob_bank * NKNOBS, fbase = (uint32_t)st.fader_bank * NFADERS;
     int i;
 
-    cv_begin(240, 144, C_BLACK);
+    cv_begin(240, 144, T_BG);
 
     /* Top readout band: last control & MIDI packet on the left, chord / note box on the right */
     cv_rect(4, 0, 140, 34, C_LINE);
     if (ui.out_count) {
-        int32_t x = cv_text(8, 2, &FONT_XS, ui.last_ctrl[0] ? ui.last_ctrl : "MIDI", C_WHITE);
+        int32_t x = cv_text(8, 1, &FONT_B, ui.last_ctrl[0] ? ui.last_ctrl : "MIDI", T_FG);
         int_text(ui.last_val, t);
-        cv_text(x + 6, 2, &FONT_XS, t, C_HI);
+        cv_text(x + 6, 1, &FONT_B, t, C_HI);
         for (b = 0; b < 3u; b++) {
             uint32_t v = (ui.last_out >> (8u + 8u * b)) & 0xFFu;
             h[3 * b] = HEX[v >> 4];
@@ -2174,8 +2470,7 @@ static void draw_main_body(const preset_t *pr)
     }
 
     cv_rect(148, 0, 88, 34, C_LINE);
-    cv_text(152, 2, &FONT_T, ui.chord_on && ui.scale_on ? "EASY CHORD" : ui.chord_on ? "CHORD" : ui.scale_on ? "SCALE" : "NOTE", C_GRAY);
-    cv_text(152, 15, &FONT_B, ui.chord_name[0] ? ui.chord_name : "--", C_HI);
+    cv_text(152, 9, &FONT_B, ui.chord_name[0] ? ui.chord_name : "--", C_HI);
 
     /* Knobs (2 rows x 4 columns) */
     for (i = 0; i < NKNOBS; i++) {
@@ -2195,9 +2490,6 @@ static void draw_main_body(const preset_t *pr)
     value_cell(62, 106, "MOD", ui.mod, 0);
     value_cell(120, 106, "PDL", ui.pedal_raw < 0 ? -1 : ui.pedal_val, 0);
     value_cell(178, 106, "VOL", st.k5_mode == K5_CC_ONLY ? 100 : (int32_t)(plat_master() * 100u / 4096u), 0);
-
-    cv_line(0, 128, 239, 128, C_LINE);
-    cv_text(4, 131, &FONT_T, "CHORD/SCALE/ARP: MODES  PARA: CH  GLOBE: MENU", C_DIM);
     cv_blit(0, 36);
 }
 
@@ -2233,38 +2525,138 @@ static int32_t ov_cos(int32_t a) { return ov_sin(a + 120); }
 #define OV_ARC 360
 static int32_t ov_angle(int32_t p) { return 300 - p; }
 
-/* a ray from radius r0 to r1 at angle a (screen y down) */
-static void ov_ray(int32_t cx, int32_t cy, int32_t a, int32_t r0, int32_t r1, uint16_t c)
+/* atan(i / 64) for i = 0..64, in the dial's 0.75-degree steps (45 degrees = 60) */
+static const uint8_t OV_ATAN[65] = {
+    0, 1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 33,
+    33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 44, 45, 46, 47, 48, 48, 49, 50, 51, 51, 52, 53, 54, 54, 55, 56, 56,
+    57, 58, 58, 59, 59, 60
+};
+
+/* the angle of (x, y), y up, in 0.75-degree steps: 0..479, counterclockwise from the right */
+static int32_t ov_atan2(int32_t y, int32_t x)
 {
-    int32_t co = ov_cos(a), si = ov_sin(a), r;
-    for (r = r0; r <= r1; r++)
-        cv_pset(cx + ((r * co + 8192) >> 14), cy - ((r * si + 8192) >> 14), c);
+    int32_t ax = x < 0 ? -x : x, ay = y < 0 ? -y : y, a;
+    if (!ax && !ay)
+        return 0;
+    a = ax >= ay ? OV_ATAN[ay * 64 / ax] : 120 - OV_ATAN[ax * 64 / ay];
+    if (x < 0)
+        a = 240 - a;
+    if (y < 0)
+        a = 480 - a;
+    return a % 480;
 }
 
-static void ov_disc(int32_t cx, int32_t cy, int32_t r, uint16_t c)
+/* A dial's shape, in pixels from its centre: the track's ring, the value's notch across it (none: 0), the body, the
+ * pointer from ptr0 to ptr1 and ptr_hw2 half-pixels either side, and the hub (none: 0) */
+typedef struct {
+    int16_t ring0, ring1, notch0, notch1, body, ptr0, ptr1, ptr_hw2, hub;
+} dial_t;
+static const dial_t DIAL_BIG = {52, 63, 49, 66, 42, 12, 37, 3, 6};
+static const dial_t DIAL_SMALL = {20, 26, 0, 0, 15, 4, 14, 2, 0};
+
+/* A dial being drawn: its shape, its value (pos 0..OV_FULL, pv on the track), the pointer's direction (x16384, screen
+ * y down), its outer and inner radii, and how many track steps a pixel spans at the inner one */
+typedef struct {
+    const dial_t *g;
+    int32_t pos, pv, ux, uy, out, in, thr;
+} dial_run_t;
+
+#define DQ 8                             /* sub-pixel steps per pixel: points are in 1/8 pixels */
+
+/* the dial's colour at (x, y), in 1/8 pixels from its centre, or -1 for none; *near (if asked): within a pixel of an
+ * edge, where the colour changes */
+static int32_t dial_at(const dial_run_t *d, int32_t x, int32_t y, int *near)
 {
-    int32_t dy, w;
-    for (dy = -r; dy <= r; dy++) {
-        for (w = 0; (w + 1) * (w + 1) + dy * dy <= r * r; w++)
-            ;
-        cv_rect(cx - w, cy + dy, 2 * w + 1, 1, c);
+    const dial_t *g = d->g;
+    int32_t r2 = x * x + y * y, p, dp;
+#define DR2(r) ((int32_t)(r) * DQ * (r) * DQ)
+#define NEAR_R(r) (r2 > ((r) * DQ - DQ) * ((r) * DQ - DQ) && r2 < ((r) * DQ + DQ) * ((r) * DQ + DQ))
+    if (near)
+        *near = NEAR_R(d->out) || NEAR_R(d->in) || NEAR_R(g->body) || NEAR_R(g->ring0) || NEAR_R(g->ring1) ||
+                (g->hub && NEAR_R(g->hub));
+    if (r2 > DR2(d->out))
+        return -1;
+    if (g->hub && r2 <= DR2(g->hub))
+        return C_DIM;
+    if (r2 <= DR2(g->body)) {
+        int32_t along = x * d->ux + y * d->uy, perp = x * d->uy - y * d->ux, hw = g->ptr_hw2 * (DQ / 2);
+        if (perp < 0)
+            perp = -perp;
+        if (near && along >= (g->ptr0 - 1) * DQ * 16384 && along <= (g->ptr1 + 1) * DQ * 16384 &&
+            perp <= (hw + DQ) * 16384)
+            *near = 1;                   /* the pointer: thin, so all of it */
+        return along >= g->ptr0 * DQ * 16384 && along <= g->ptr1 * DQ * 16384 && perp <= hw * 16384 ? thm->ptr : thm->body;
+    }
+    if (r2 < DR2(d->in))
+        return -1;
+    p = 300 - ov_atan2(-y, x);           /* the track position this point is at */
+    if (p < 0)
+        p += 480;
+    dp = p - d->pv;
+    if (dp > 240)
+        dp -= 480;
+    else if (dp < -240)
+        dp += 480;
+    if (near && ((dp >= -2 - d->thr && dp <= 2 + d->thr) || p <= d->thr || p >= 480 - d->thr ||
+                 (p >= OV_ARC - d->thr && p <= OV_ARC + d->thr)))
+        *near = 1;                       /* the value's edge and notch, and the track's two ends */
+    if (p > OV_ARC)
+        return -1;                       /* the gap at the bottom */
+    if (g->notch1 && dp >= -2 && dp <= 2 && r2 >= DR2(g->notch0) && r2 <= DR2(g->notch1))
+        return T_FG;
+    if (r2 >= DR2(g->ring0) && r2 <= DR2(g->ring1))
+        return p <= d->pv && d->pos > 0 ? C_HI : thm->track;
+    return -1;
+#undef DR2
+#undef NEAR_R
+}
+
+/* A dial at pos (0..OV_FULL): a 270-degree track lit up to the value, a body and its pointer turning with it, on the theme's background.
+ * Every pixel is decided by where it lies, so the shapes are solid at any size (lines from the centre left gaps). A
+ * pixel within a pixel of an edge (about a fifth of them) takes four more samples in a rotated 2 x 2 grid and their
+ * average colour: smooth edges for under twice the solid dial's work */
+static void ov_dial(int32_t cx, int32_t cy, int32_t pos, const dial_t *g)
+{
+    static const int8_t SX[4] = {-3, 1, 3, -1}, SY[4] = {-1, -3, 1, 3};   /* in 1/8 pixels */
+    dial_run_t d;
+    int32_t a, dx, dy;
+    d.g = g;
+    d.pos = pos;
+    d.pv = pos * OV_ARC / OV_FULL;
+    a = ov_angle(d.pv);
+    d.ux = ov_cos(a);
+    d.uy = -ov_sin(a);
+    d.out = g->notch1 > g->ring1 ? g->notch1 : g->ring1;
+    d.in = g->notch1 ? g->notch0 : g->ring0;
+    d.thr = 77 / d.in + 1;               /* a pixel is 76.4 / r track steps at radius r */
+    for (dy = -d.out - 1; dy <= d.out + 1; dy++) {
+        for (dx = -d.out - 1; dx <= d.out + 1; dx++) {
+            int near, k, any = 0;
+            int32_t c = dial_at(&d, dx * DQ, dy * DQ, &near);
+            uint32_t r = 0, gr = 0, b = 0;
+            if (!near) {
+                if (c >= 0)
+                    cv_pset(cx + dx, cy + dy, (uint16_t)c);
+                continue;
+            }
+            for (k = 0; k < 4; k++) {    /* none counts as the background */
+                int32_t s = dial_at(&d, dx * DQ + SX[k], dy * DQ + SY[k], 0);
+                if (s < 0)
+                    s = T_BG;
+                else
+                    any = 1;
+                r += (uint32_t)s >> 11;
+                gr += ((uint32_t)s >> 5) & 63u;
+                b += (uint32_t)s & 31u;
+            }
+            if (any)
+                cv_pset(cx + dx, cy + dy, (uint16_t)((((r + 2) >> 2) << 11) | (((gr + 2) >> 2) << 5) | ((b + 2) >> 2)));
+        }
     }
 }
 
-/* the big knob: a 270-degree track lit up to the value, a knob body and its pointer turning with it */
-static void ov_knob(int32_t cx, int32_t cy, int32_t pos)
-{
-    int32_t pv = pos * OV_ARC / OV_FULL, p;
-    for (p = 0; p <= OV_ARC; p++)
-        ov_ray(cx, cy, ov_angle(p), 52, 63, p <= pv && pos > 0 ? C_HI : C_LINE);
-    for (p = pv - 2; p <= pv + 2; p++)                      /* the value's notch across the track */
-        if (p >= 0 && p <= OV_ARC)
-            ov_ray(cx, cy, ov_angle(p), 49, 66, C_WHITE);
-    ov_disc(cx, cy, 42, C_LINE);
-    for (p = 0; p < 9; p++)                                 /* the pointer, a 3 x 3 pen */
-        ov_ray(cx + p % 3 - 1, cy + p / 3 - 1, ov_angle(pv), 12, 37, C_WHITE);
-    ov_disc(cx, cy, 6, C_DIM);
-}
+/* the big knob over the main view */
+static void ov_knob(int32_t cx, int32_t cy, int32_t pos) { ov_dial(cx, cy, pos, &DIAL_BIG); }
 
 /* the big fader: a slot lit below the cap, scale marks, the cap at the value */
 static void ov_fader(int32_t cx, int32_t top, int32_t bot, int32_t pos)
@@ -2275,10 +2667,10 @@ static void ov_fader(int32_t cx, int32_t top, int32_t bot, int32_t pos)
         cv_rect(cx - 16 - w, my, w, 1, C_DIM);
         cv_rect(cx + 17, my, w, 1, C_DIM);
     }
-    cv_rect(cx - 4, top, 9, bot - top + 1, C_LINE);
+    cv_rect(cx - 4, top, 9, bot - top + 1, thm->track);
     cv_rect(cx - 4, y, 9, bot - y + 1, C_HI);
-    cv_rect(cx - 24, y - 9, 49, 19, C_WHITE);
-    cv_rect(cx - 24, y - 1, 49, 3, C_BLACK);
+    cv_rect(cx - 24, y - 9, 49, 19, thm->cap);
+    cv_rect(cx - 24, y - 1, 49, 3, T_BG);
 }
 
 /* Over the main view's body while a knob or fader moves: the control, big, moving with it; its name, value, CC and
@@ -2297,15 +2689,26 @@ static void draw_overlay(const preset_t *pr)
     int32_t v = knob ? pr->knob_val[i] : ui.fader_val[i];
     uint32_t cc = knob ? pr->knob_cc[i] : pr->fader_cc[i], ch = (knob ? pr->knob_ch[i] : pr->fader_ch[i]) & 15u;
 
-    cv_begin(240, 144, C_BLACK);
+    cv_begin(240, 144, T_BG);
     cv_line(0, 0, 239, 0, C_DIM);
     cv_line(0, 143, 239, 143, C_DIM);
+    if (ui.ov_kind == OV_CHORD) {        /* a mode knob: its name, its setting, and which knob */
+        static const char *const KC[4] = {"K1", "K2", "K3", "K4"};
+        uint32_t k = ui.ov_idx % 4u;
+        ov_knob(72, 74, ui.ov_pos);
+        center_text(180, 14, &FONT_B, ck_name((int)k), T_FG);
+        ck_text((int)k, t, sizeof t);
+        center_text(180, 50, text_w(&APP_BIG_FONT, t) <= 112 ? &APP_BIG_FONT : &FONT_M, t, C_HI);
+        center_text(180, 100, &FONT_XS, KC[k], C_GRAY);
+        cv_blit(0, 36);
+        return;
+    }
     if (knob)
         ov_knob(72, 74, ui.ov_pos);
     else
         ov_fader(72, 14, 128, ui.ov_pos);
 
-    cv_text(192 - text_w(&APP_BIG_FONT, name) / 2, 10, &APP_BIG_FONT, name, C_WHITE);
+    cv_text(192 - text_w(&APP_BIG_FONT, name) / 2, 10, &APP_BIG_FONT, name, T_FG);
     int_text(v, t);
     cv_text(192 - text_w(&APP_BIG_FONT, t) / 2, 52, &APP_BIG_FONT, t, C_HI);
     copy_str(t, sizeof t, "CC ");
@@ -2315,37 +2718,90 @@ static void draw_overlay(const preset_t *pr)
     int_text((int32_t)ch + 1, t + 3);
     cv_text(192 - text_w(&FONT_XS, t) / 2, 114, &FONT_XS, t, C_GRAY);
     if (knob && pr->knob_rel[i])
-        cv_text(192 - text_w(&FONT_T, "RELATIVE") / 2, 130, &FONT_T, "RELATIVE", C_AMB);
+        center_text(192, 127, &FONT_XS, "RELATIVE", C_AMB);
     cv_blit(0, 36);
+}
+
+/* ------------------------------------------------------------ main view --- */
+/* K1-K4 on the main view: the mode knobs (knob_set), or the knob bank's first four CCs */
+
+/* top-row knob i (0..3) as the main view shows it: its name, its value and its position 0..OV_FULL */
+static int32_t top_knob(const preset_t *pr, int i, const char **name, char *val, uint32_t max)
+{
+    static const char *const KN[NBANK_KNOBS] = {
+        "K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8",
+        "K9", "K10", "K11", "K12", "K13", "K14", "K15", "K16"
+    };
+    uint32_t idx = (uint32_t)st.knob_bank * NKNOBS + (uint32_t)i;
+    if (knob_set() != KS_CC) {
+        int32_t last, step = ck_step(i, &last);
+        *name = ck_name(i);
+        ck_text(i, val, max);
+        return last ? step * OV_FULL / last : 0;
+    }
+    *name = KN[idx];
+    if (pr->knob_rel[idx])
+        copy_str(val, max, "REL");
+    else
+        int_text(pr->knob_val[idx], val);
+    return ov_goal_of(OV_KNOB, (uint8_t)idx);
+}
+
+/* a small dial: the track lit up to pos (0..OV_FULL) and a pointer */
+static void mini_dial(int32_t cx, int32_t cy, int32_t pos) { ov_dial(cx, cy, pos, &DIAL_SMALL); }
+
+/* The main view's body: the chord or note, large; what the keys and pads are playing; K1-K4's dials */
+static void draw_main_body(const preset_t *pr)
+{
+    char ctx[32], val[12];
+    const char *name = ui.chord_name[0] ? ui.chord_name : "--";
+    int i;
+
+    cv_begin(240, 144, T_BG);
+    center_text(120, 8, text_w(&APP_BIG_FONT, name) <= 228 ? &APP_BIG_FONT : &FONT_M, name,
+                ui.chord_name[0] ? T_FG : C_DIM);
+    if (ui.scale_on) {                   /* SCALE: its key and scale */
+        copy_str(ctx, sizeof ctx, CS_ROOT_NAMES[st.scale_root % 12u]);
+        copy_str(ctx + app_strlen(ctx), sizeof ctx - app_strlen(ctx), " ");
+        copy_str(ctx + app_strlen(ctx), sizeof ctx - app_strlen(ctx), CS_SCALE_NAMES[st.scale_type % NSCALES]);
+    } else {                             /* notes: the keys' channel */
+        copy_str(ctx, sizeof ctx, "MIDI CH ");
+        int_text((int32_t)(pr->key_ch & 15u) + 1, ctx + app_strlen(ctx));
+    }
+    center_text(120, 50, &FONT_B, ctx, C_GRAY);
+    for (i = 0; i < 4; i++) {
+        const char *kn;
+        mini_dial(30 + i * 60, 108, top_knob(pr, i, &kn, val, sizeof val));
+    }
+    cv_blit(0, 36);
+}
+
+/* The main view's footer: K1-K4's names and values under their dials */
+static void draw_main_footer(const preset_t *pr)
+{
+    char val[12];
+    int i;
+    cv_begin(240, 60, T_BG);
+    for (i = 0; i < 4; i++) {
+        const char *kn;
+        top_knob(pr, i, &kn, val, sizeof val);
+        center_text(30 + i * 60, 4, &FONT_XS, kn, C_GRAY);
+        center_text(30 + i * 60, 24, &FONT_B, val, C_HI);
+    }
+    cv_blit(0, 180);
 }
 
 static void draw_scale_body(void)
 {
-    char notes_line[32];
-    uint32_t i;
-
-    cv_begin(240, 144, C_BLACK);
-    cv_text(4, 2, &FONT_B, ui.chord_on ? "EASY CHORD KEY (K1-K4)" : "SCALE MODE (K1-K4)", C_WHITE);
+    cv_begin(240, 144, T_BG);
+    cv_text(4, 2, &FONT_B, "SCALE", T_FG);
     choice_cell(4, 24, "K1 KEY", CS_ROOT_NAMES[st.scale_root]);
     choice_cell(62, 24, "K2 SCALE", CS_SCALE_NAMES[st.scale_type]);
-    choice_cell(120, 24, "K3 VOICE", CS_VOICING_NAMES[st.voicing]);
+    empty_cell(120, 24, "K3");
     choice_cell(178, 24, "K4 PADS", CS_FLAVOR_NAMES[st.pad_flavor]);
-
-    cv_text(4, 68, &FONT_XS, ui.chord_on ? "KEYS: EASY CHORD   PADS: CUSTOM CHORDS"
-                                         : "KEYS: WHITE IN KEY  PADS: DIATONIC I-I'", C_GRAY);
-    copy_str(notes_line, sizeof notes_line, "LAST: ");
-    copy_str(notes_line + 6, sizeof notes_line - 6, ui.chord_name[0] ? ui.chord_name : "--");
-    cv_text(4, 88, &FONT_XS, notes_line, C_HI);
-    if (ui.latched_chord.count > 0) {
-        int32_t x = 4;
-        for (i = 0; i < ui.latched_chord.count; i++) {
-            char nn[8];
-            cs_note_name(ui.latched_chord.notes[i], nn);
-            x = cv_text(x, 106, &FONT_XS, nn, C_AMB) + 8;
-        }
-    }
-    cv_text(4, 126, &FONT_T, ui.chord_on ? "PATCH / SCALE: MAIN VIEW   CHORD: OFF" : "PATCH: MAIN CC VIEW   SCALE: TURN OFF",
-            C_AMB);
+    /* the last chord the pads played, large */
+    center_text(120, 86, text_w(&FONT_M, ui.chord_name) <= 228 ? &FONT_M : &FONT_B, ui.chord_name[0] ? ui.chord_name : "--",
+                ui.chord_name[0] ? C_HI : C_DIM);
     cv_blit(0, 36);
 }
 
@@ -2363,8 +2819,8 @@ static void draw_arp_body(void)
     else
         copy_str(sw_s, sizeof sw_s, "OFF");
 
-    cv_begin(240, 144, C_BLACK);
-    cv_text(4, 2, &FONT_B, "ARPEGGIATOR", C_WHITE);
+    cv_begin(240, 144, T_BG);
+    cv_text(4, 2, &FONT_B, "ARPEGGIATOR", T_FG);
     cv_text(150, 5, &FONT_XS, ext ? "EXT CLK" : "INT CLK", ext ? C_HI : C_GRAY);
     choice_cell(4, 22, "K1 BPM", ext ? "EXT" : bpm_s);
     choice_cell(62, 22, "K2 RATE", CS_ARP_DIV_NAMES[st.arp_div]);
@@ -2377,21 +2833,21 @@ static void draw_arp_body(void)
 
     /* The rhythm, laid out as the pads: steps 1-8 on top, 9-16 below */
     for (i = 0; i < CS_ARP_STEPS; i++) {
-        int32_t x = 8 + (int32_t)(i % 8u) * 29, y = 102 + (int32_t)(i / 8u) * 11;
+        int32_t x = 8 + (int32_t)(i % 8u) * 29, y = 107 + (int32_t)(i / 8u) * 10;
         if (i >= st.arp_len) {
-            cv_rect(x, y + 8, 26, 1, C_LINE);                /* past the pattern's end: a faint line */
+            cv_rect(x, y + 7, 26, 1, C_LINE);                /* past the pattern's end: a faint line */
             continue;
         }
         if (st.arp_rest >> i & 1u) {
-            cv_rect(x, y, 26, 9, C_LINE);
+            cv_rect(x, y, 26, 8, C_LINE);
         } else {
-            cv_rect(x, y, 26, 9, st.arp_accent >> i & 1u ? C_HI : C_DIM);
+            cv_rect(x, y, 26, 8, st.arp_accent >> i & 1u ? C_HI : C_DIM);
             if (st.arp_accent >> i & 1u)
-                cv_rect(x, y, 26, 2, C_WHITE);
+                cv_rect(x, y, 26, 2, T_FG);
         }
     }
-    cv_text(4, 127, &FONT_T, ui.arp_edit ? "PADS: NOTE > ACCENT > REST   SEQ REC: DONE"
-                                         : "SEQ REC: EDIT STEPS   LATCH: HOLD   ARP: OFF", ui.arp_edit ? C_HI : C_AMB);
+    if (ui.arp_edit)
+        center_text(120, 128, &FONT_XS, "TAP PADS: NOTE > ACCENT > REST", C_HI);
     cv_blit(0, 36);
 }
 
@@ -2403,46 +2859,36 @@ static void draw_edit_body(const preset_t *pr)
     int_text((int32_t)pr->key_ch + 1, kch);
     int_text((int32_t)pr->pad_ch + 1, pch);
 
-    cv_begin(240, 144, C_BLACK);
-    cv_text(4, 2, &FONT_B, "PRESET & CHANNELS (K1-K4)", C_WHITE);
+    cv_begin(240, 144, T_BG);
+    cv_text(4, 2, &FONT_B, "PRESET & CHANNELS", T_FG);
     choice_cell(4, 24, "K1 PRST", pstr);
     choice_cell(62, 24, "K2 KEYCH", kch);
     choice_cell(120, 24, "K3 PADCH", pch);
     choice_cell(178, 24, "K4 PADS", MAP_N[pr->pad_map]);
-
-    cv_text(4, 70, &FONT_XS, "BANK 1: K1-8 CC 48-55 CH 6", C_GRAY);
-    cv_text(4, 88, &FONT_XS, "BANK 2: K9-16 CC 102-109 CH 1", C_GRAY);
-    cv_text(4, 106, &FONT_XS, "FADERS: F1-4 CC 20-23, F5-8 CC 24-27", C_GRAY);
-    cv_text(4, 126, &FONT_T, "PATCH+PAD 1-8: QUICK PRESET   BT: SAVE", C_AMB);
+    choice_cell(178, 66, "K8 K1-K4", KNOB_FN_N[pr->knob_fn % NKNOB_FNS]);
     cv_blit(0, 36);
 }
 
 static void draw_global_body(void)
 {
-    char st_s[12];
+    char st_s[12], ch_s[8];
     if (st.strum_ms == 0) {
         copy_str(st_s, sizeof st_s, "OFF");
     } else {
         int_text(st.strum_ms, st_s);
     }
+    if (st.chord_pad_ch)
+        int_text(st.chord_pad_ch, ch_s);
+    else
+        copy_str(ch_s, sizeof ch_s, "KEYS");
 
-    cv_begin(240, 144, C_BLACK);
-    cv_text(4, 2, &FONT_B, "GLOBAL MENU: STRUM & VOICE", C_WHITE);
+    cv_begin(240, 144, T_BG);
+    cv_text(4, 2, &FONT_B, "GLOBAL: STRUM & VOICE", T_FG);
     choice_cell(4, 24, "K1 STRUM", st_s);
     choice_cell(62, 24, "K2 DIR", CS_STRUM_DIR_NAMES[st.strum_dir]);
     choice_cell(120, 24, "K3 VOICE", CS_VOICING_NAMES[st.voicing]);
-
-    cv_text(4, 72, &FONT_XS, "AUTO-STRUM STAGGERS CHORD PAD & EASY", C_GRAY);
-    cv_text(4, 90, &FONT_XS, "CHORD TONES NON-BLOCKINGLY (0-120 MS)", C_GRAY);
-    {
-        char t[32] = "K6 CHORD PAD CH: ";
-        if (st.chord_pad_ch)
-            int_text(st.chord_pad_ch, t + 17);
-        else
-            copy_str(t + 17, sizeof t - 17, "KEYS");
-        cv_text(4, 108, &FONT_XS, t, C_HI);
-    }
-    cv_text(4, 126, &FONT_T, "GLOBE AGAIN: HARDWARE SETUP   PATCH: MAIN", C_AMB);
+    choice_cell(178, 24, "K4 SPREAD", CS_SPREAD_NAMES[spread()]);
+    choice_cell(62, 66, "K6 PAD CH", ch_s);
     cv_blit(0, 36);
 }
 
@@ -2450,7 +2896,6 @@ static void draw_hw_body(void)
 {
     static const char *const PDL_N[NPEDAL_MODES] = {"AUTO", "OPEN", "CLOSED", "EXPR"};
     static const char *const K5_N[NK5_MODES] = {"CC+VOL", "CC ONLY"};
-    static const char *const CRV_N[NCURVES] = {"FACTORY", "SOFT", "HARD", "FIXED"};
 
     char pm[8], vol[8];
     if (st.pad_vel_min > 1u)
@@ -2459,29 +2904,26 @@ static void draw_hw_body(void)
         copy_str(pm, sizeof pm, "OFF");
     int_text(st.k5_mode == K5_CC_ONLY ? 100 : (int32_t)(plat_master() * 100u / 4096u), vol);
 
-    cv_begin(240, 144, C_BLACK);
-    cv_text(4, 2, &FONT_B, "HARDWARE SETUP", C_WHITE);
+    cv_begin(240, 144, T_BG);
+    cv_text(4, 2, &FONT_B, "HARDWARE SETUP", T_FG);
     choice_cell(4, 24, "K1 PEDAL", PDL_N[st.pedal_mode]);
     choice_cell(62, 24, "K2 K5", K5_N[st.k5_mode]);
-    choice_cell(120, 24, "K3 CURVE", CRV_N[st.vel_curve]);
-    choice_cell(178, 24, "K4 THEME", PALETTES[st.theme].name);
-    /* K5 is the volume pot (shown, not a setting); K8 is free for a setting to come */
+    choice_cell(120, 24, "K3 CURVE", CURVE_N[st.vel_curve]);
+    choice_cell(178, 24, "K4 THEME", THEMES[st.theme % NTHEMES].name);
+    /* K5 is the volume pot (shown, not a setting) */
     choice_cell(4, 66, "K5 VOL", vol);
     choice_cell(62, 66, "K6 PADMIN", pm);
     choice_cell(120, 66, "K7 SPEED", KNOB_SPEED_N[st.knob_speed % NKNOB_SPEEDS]);
-    cv_rect(178, 66, 56, 36, C_LINE);
-    cv_text(182, 69, &FONT_XS, "K8", C_DIM);
-
-    cv_text(4, 126, &FONT_T, "PATCH: MAIN VIEW   FX: ALL NOTES OFF", C_AMB);
+    empty_cell(178, 66, "K8");
     cv_blit(0, 36);
 }
 
 static void draw_footer(const preset_t *pr)
 {
-    static const char *const PG_TAG[NPAGES] = {"MAIN", "EDIT", "GLOB", "SCAL", "ARP", "HW"};
+    static const char *const PG_TAG[NPAGES] = {"MAIN", "EDIT", "GLOB", "SCAL", "ARP", "HW", "MON"};
     char t[16];
     uint32_t k, p;
-    cv_begin(240, 60, C_BLACK);
+    cv_begin(240, 60, T_BG);
     cv_line(0, 0, 239, 0, C_LINE);
 
     if (ui.page == PG_HW) {
@@ -2494,10 +2936,10 @@ static void draw_footer(const preset_t *pr)
         dv[2] = (int32_t)note_refs_active(&ui.nr);
         dv[3] = note_refs_pending(&ui.nr);
         for (k = 0; k < 4u; k++) {
-            int32_t x = 8 + (int32_t)k * 58;
-            cv_text(x, 16, &FONT_XS, DN[k], C_GRAY);
+            int32_t x = 30 + (int32_t)k * 60;
+            center_text(x, 2, &FONT_XS, DN[k], C_GRAY);
             int_text(dv[k], t);
-            cv_text(x + text_w(&FONT_XS, DN[k]) + 5, 16, &FONT_XS, t, C_HI);
+            center_text(x, 18, &FONT_B, t, C_HI);
         }
     } else {
         /* 37-key mini indicator (x = 9..230, 6 px pitch) */
@@ -2514,20 +2956,20 @@ static void draw_footer(const preset_t *pr)
         }
     }
 
-    /* Bottom status bar: OCT, KEY CH, PAD CH, active page */
+    /* Bottom status bar: OCT, KEY (channel), PAD (channel), active page */
     copy_str(t, sizeof t, "OCT ");
     int_text(st.octave, t + 4);
-    cv_text(8, 38, &FONT_XS, t, st.octave ? C_HI : C_GRAY);
+    cv_text(8, 39, &FONT_B, t, st.octave ? C_HI : C_GRAY);
 
-    copy_str(t, sizeof t, "KEY CH ");
-    int_text((int32_t)pr->key_ch + 1, t + 7);
-    cv_text(68, 38, &FONT_XS, t, C_GRAY);
+    copy_str(t, sizeof t, "KEY ");
+    int_text((int32_t)pr->key_ch + 1, t + 4);
+    cv_text(68, 39, &FONT_B, t, C_GRAY);
 
-    copy_str(t, sizeof t, "PAD CH ");
-    int_text((int32_t)pr->pad_ch + 1, t + 7);
-    cv_text(138, 38, &FONT_XS, t, C_GRAY);
+    copy_str(t, sizeof t, "PAD ");
+    int_text((int32_t)pr->pad_ch + 1, t + 4);
+    cv_text(128, 39, &FONT_B, t, C_GRAY);
 
-    cv_text(204, 38, &FONT_XS, PG_TAG[ui.page % NPAGES], C_AMB);
+    cv_text(232 - text_w(&FONT_B, PG_TAG[ui.page % NPAGES]), 39, &FONT_B, PG_TAG[ui.page % NPAGES], C_AMB);
     cv_blit(0, 180);
 }
 
@@ -2558,11 +3000,16 @@ static void draw(void)
         draw_global_body();
     else if (ui.page == PG_HW)
         draw_hw_body();
+    else if (ui.page == PG_MONITOR)
+        draw_monitor_body(pr);
     else if (ui.ov_kind)
         draw_overlay(pr);
     else
         draw_main_body(pr);
-    draw_footer(pr);
+    if (ui.page == PG_MAIN)
+        draw_main_footer(pr);
+    else
+        draw_footer(pr);
     ui.ov_draw = 0;
 }
 
@@ -2596,7 +3043,7 @@ void app_ui_init(void)
         ui.pad_rgb[i] = 0xFFFFFFFFu;
     ui.pedal_raw = -1;
     ui.ble_conn = (uint8_t)(plat_ble_connected() != 0);
-    lcd_fill(0, 0, 240, 240, C_BLACK);
+    lcd_fill(0, 0, 240, 240, T_BG);
     ui.redraw = 1;
 }
 
@@ -2718,6 +3165,31 @@ static int host_store_pre_arp_check(void)
     return ok;
 }
 
+/* A store saved before 0.3, its VOICING on SPREAD (3) or 2X (4) and no spread of its own, loads as root position
+ * with that spread; one on an inversion keeps it, close. Its THEME (fm1-base's) becomes ours: AMBER, the default, LIGHT */
+static int host_store_voicing_check(void)
+{
+    static const uint8_t OLD[5] = {0, 1, 2, 3, 4}, INV[5] = {0, 1, 2, 0, 0};
+    static const uint8_t SPR[5] = {SPREAD_CLOSE, SPREAD_CLOSE, SPREAD_CLOSE, SPREAD_OPEN, SPREAD_2X};
+    static presets_store_t keep, s;
+    int grew, ok = 1;
+    uint32_t i;
+    keep = st;
+    for (i = 0; i < 5u && ok; i++) {
+        s = keep;
+        s.voicing = OLD[i];
+        s.spread_p1 = 0;
+        s.theme = (uint8_t)i;            /* and 0.2's THEME, fm1-base's PALETTES: GREEN, AMBER (-> LIGHT), CYAN, RED, MONO */
+        if (plat_store_save(OBJ_PRESETS, &s, sizeof s) != 0)
+            return 0;
+        memset(&s, 0xA5, sizeof s);
+        ok = store_read(&s, &grew) && grew && s.voicing == INV[i] && s.spread_p1 == SPR[i] + 1u &&
+             s.theme == THEME_OF_PALETTE[i] && store_valid(&s);
+    }
+    plat_store_save(OBJ_PRESETS, &keep, sizeof keep);       /* put the running store back */
+    return ok;
+}
+
 /* No banks saved yet: presets 1-8's pad chords become banks 1-8, 9-16 empty, the active preset's bank active */
 static int host_banks_check(void)
 {
@@ -2826,6 +3298,12 @@ int app_expect(const char *what, int *got)
         *got = ui.scale_on;
     else if (!strcmp(what, "arp_on"))
         *got = ui.arp_on;
+    else if (!strcmp(what, "theme"))
+        *got = st.theme;
+    else if (!strcmp(what, "transpose"))
+        *got = st.transpose;
+    else if (!strcmp(what, "vel_curve"))
+        *got = st.vel_curve;
     else if (!strcmp(what, "program"))
         *got = ui.program;
     else if (!strcmp(what, "latch_on"))
@@ -2842,6 +3320,12 @@ int app_expect(const char *what, int *got)
         *got = st.scale_type;
     else if (!strcmp(what, "voicing"))
         *got = st.voicing;
+    else if (!strcmp(what, "spread"))
+        *got = spread();
+    else if (!strcmp(what, "knob_fn"))
+        *got = cur_preset()->knob_fn;
+    else if (!strcmp(what, "store_old_voicing"))
+        *got = host_store_voicing_check();
     else if (!strcmp(what, "pad_flavor"))
         *got = st.pad_flavor;
     else if (!strcmp(what, "strum_ms"))

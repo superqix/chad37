@@ -128,20 +128,9 @@ wait 30
 expect chord_on 1
 expect scale_on 1
 expect page 0
-# SCALE in EASY CHORD opens the Scale page (its voicing) and stays in EASY CHORD
-tap SEL
-wait 30
-expect chord_on 1
-expect scale_on 1
-expect page 3
-# K1 sets SCALE mode's key to D (2); Easy Chord ignores it
-spin K1 2
-wait 30
-expect scale_root 2
-shot scale_page.png
 out
 
-# Press C4 (key 12) + B3 (key 11): Easy Chord C Maj7 with the key at D, still C (60=0x3C, 64=0x40, 67=0x43, 71=0x47)
+# Press C4 (key 12) + B3 (key 11): Easy Chord C Maj7, untransposed (60=0x3C, 64=0x40, 67=0x43, 71=0x47)
 keybed 12 down
 keybed 11 down
 wait 30
@@ -178,11 +167,11 @@ expect rec_arm 0
 expect pad_chord1 3
 out
 
-# K3 VOICING to 2X (4): every chord plays with the same chord an octave below. The pad keeps the C triad unvoiced
+# K4 SPREAD to 2X (3): every chord plays with the same chord an octave below. The pad keeps the C triad unvoiced
 # (3 notes) and plays C3 E3 G3 (0x30 0x34 0x37) with C4 E4 G4
-spin K3 4
+spin K4 3
 wait 30
-expect voicing 4
+expect spread 3
 tappad 1 100
 wait 60
 expect pad_chord1 3
@@ -207,20 +196,17 @@ keybed 12 up
 keybed 11 up
 wait 30
 expect active_notes 0
-spin K3 -4
+spin K4 -3
 wait 30
-expect voicing 0
+expect spread 0
 out
 
-# PATCH (HOME) returns to PG_MAIN while keeping EASY CHORD; SCALE opens and closes the Scale page without leaving it
+# PATCH (HOME) on the main view opens the monitor and a second press closes it, keeping EASY CHORD
 tap HOME
 wait 30
-expect page 0
+expect page 6
 expect scale_on 1
-tap SEL
-wait 30
-expect page 3
-tap SEL
+tap HOME
 wait 30
 expect page 0
 expect chord_on 1
@@ -239,6 +225,11 @@ wait 30
 expect chord_on 0
 expect scale_on 1
 expect page 3
+# K1 sets SCALE mode's key to D (2)
+spin K1 2
+wait 30
+expect scale_root 2
+shot scale_page.png
 tap HOME
 wait 30
 expect page 0

@@ -9,7 +9,17 @@
 #include "note_refs.h"
 
 #define CS_CHORD_NOTES 6u                /* a chord's own tones: what detection finds and a pad stores */
-#define CS_MAX_NOTES   12u               /* a voiced chord as played: VOICING_DOUBLE adds an octave below */
+#define CS_MAX_NOTES   12u               /* a voiced chord as played: SPREAD_2X adds an octave below */
+
+/* Chord types beyond Easy Chord's, found by detection. Pads store them, so their values stay fixed; Easy Chord's own
+ * types skip them (easy_chord.h) */
+#define CS_TYPE_DIM    11u
+#define CS_TYPE_AUG    12u
+#define CS_TYPE_SUS2   13u
+#define CS_TYPE_M7B5   14u
+#define CS_TYPE_5      15u
+#define CS_TYPE_CUSTOM 0xFEu
+#define CS_TYPE_SINGLE 0xFFu
 #define CS_NPADS       16u
 
 enum {
@@ -25,13 +35,20 @@ enum {
     NSCALES
 };
 
-enum {
+enum {                                   /* K1 VOICING: the inversion */
     VOICING_ROOT,
     VOICING_INV1,
     VOICING_INV2,
-    VOICING_SPREAD,
-    VOICING_DOUBLE,                      /* "2X": the chord, and the same chord an octave below */
+    VOICING_INV3,                        /* a triad has no 3rd inversion: it plays its 2nd */
     NVOICINGS
+};
+
+enum {                                   /* K4 SPREAD: how the voiced chord is laid out */
+    SPREAD_CLOSE,
+    SPREAD_OPEN,                         /* the second tone up an octave */
+    SPREAD_BASS,                         /* the lowest tone again an octave below */
+    SPREAD_2X,                           /* the chord, and the same chord an octave below */
+    NSPREADS
 };
 
 enum {
@@ -88,6 +105,7 @@ void cs_pad_chord_load(cs_chord_t *dst, const cs_pad_chord_t *src);
 extern const char *const CS_ROOT_NAMES[12];
 extern const char *const CS_SCALE_NAMES[NSCALES];
 extern const char *const CS_VOICING_NAMES[NVOICINGS];
+extern const char *const CS_SPREAD_NAMES[NSPREADS];
 extern const char *const CS_FLAVOR_NAMES[NFLAVORS];
 extern const char *const CS_STRUM_DIR_NAMES[NSTRUM_DIRS];
 extern const char *const CS_ARP_MODE_NAMES[NARP_MODES];
@@ -104,23 +122,23 @@ uint8_t cs_detect_manual_chord(const uint8_t held[16], cs_chord_t *out, char nam
 /* Format the display name of any cs_chord_t into name[16]. */
 void cs_chord_format_name(const cs_chord_t *ch, char name[16]);
 
-/* Apply voicing/inversion (VOICING_*) in-place to tones[0..count-1] and sort ascending; tones holds CS_MAX_NOTES.
- * Returns the new count (VOICING_DOUBLE adds each tone an octave below, skipping any below 0 or already there). */
-uint8_t cs_apply_voicing(uint8_t *tones, uint8_t count, uint8_t voicing);
+/* Voice tones[0..count-1] in place: the inversion (VOICING_*), then the spread (SPREAD_*), sorted ascending; tones
+ * holds CS_MAX_NOTES. Returns the new count (SPREAD_BASS and SPREAD_2X add tones an octave below, skipping any below 0
+ * or already there). */
+uint8_t cs_apply_voicing(uint8_t *tones, uint8_t count, uint8_t inversion, uint8_t spread);
 
-/* Resolve Easy Chord from raw held keybed notes (128-bit mask), transpose by scale_root (0..11),
- * and apply voicing (VOICING_*). Fills *out and writes chord name to name[16]. Returns 1 if a chord is held. */
-int cs_resolve_easy_chord(const uint8_t raw_held[16], uint8_t scale_root, uint8_t voicing,
-                          cs_chord_t *out, char name[16]);
+/* Resolve Easy Chord from raw held keybed notes (128-bit mask) and transpose by scale_root (0..11), unvoiced. Fills
+ * *out and writes chord name to name[16]. Returns 1 if a chord is held. */
+int cs_resolve_easy_chord(const uint8_t raw_held[16], uint8_t scale_root, cs_chord_t *out, char name[16]);
 
 /* Map a physical keybed key (0..36, where 0 is C3) in Scale-only mode (CHORD off, SCALE on).
  * White keys map to sequential scale degrees in key; black keys return -1 (muted). */
 int cs_scale_key_note(uint32_t key_idx, int8_t octave, uint8_t scale_root, uint8_t scale_type);
 
 /* Generate the diatonic scale chord for pad p (0..7 = top row degrees I..VII, I';
- * 8..15 = bottom row degrees I..VII, I' triads), shaped by scale_root, scale_type, voicing, and flavor. */
+ * 8..15 = bottom row degrees I..VII, I' triads), shaped by scale_root, scale_type and flavor. Unvoiced. */
 void cs_scale_pad_chord(uint32_t pad, int8_t octave, uint8_t scale_root, uint8_t scale_type,
-                        uint8_t voicing, uint8_t flavor, cs_chord_t *out, char name[16]);
+                        uint8_t flavor, cs_chord_t *out, char name[16]);
 
 /* ----------------------------------------------------------- Auto-Strum --- */
 #define CS_STRUM_SRC_KEYS 16u

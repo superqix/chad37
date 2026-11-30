@@ -6,7 +6,8 @@ const char *const CS_ROOT_NAMES[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G"
 const char *const CS_SCALE_NAMES[NSCALES] = {
     "MAJOR", "NAT MIN", "HARM MIN", "DORIAN", "PHRYGIAN", "LYDIAN", "MIXOLYDN", "PENT MAJ", "PENT MIN"
 };
-const char *const CS_VOICING_NAMES[NVOICINGS] = {"ROOT", "1ST INV", "2ND INV", "SPREAD", "2X"};
+const char *const CS_VOICING_NAMES[NVOICINGS] = {"ROOT", "1ST", "2ND", "3RD"};
+const char *const CS_SPREAD_NAMES[NSPREADS] = {"CLOSE", "OPEN", "BASS", "2X"};
 const char *const CS_FLAVOR_NAMES[NFLAVORS] = {"TRIADS", "7THS", "9THS"};
 const char *const CS_STRUM_DIR_NAMES[NSTRUM_DIRS] = {"UP", "DOWN", "ALT"};
 const char *const CS_ARP_MODE_NAMES[NARP_MODES] = {"UP", "DOWN", "UP/DN", "RANDOM", "CHORD"};
@@ -79,14 +80,8 @@ static void sort_notes(uint8_t *a, uint8_t n)
     }
 }
 
-/* Additional chord templates beyond EASY_CHORD_TYPES for manual chord recognition */
-#define CS_TYPE_DIM    (EASY_CHORD_TYPES + 0)
-#define CS_TYPE_AUG    (EASY_CHORD_TYPES + 1)
-#define CS_TYPE_SUS2   (EASY_CHORD_TYPES + 2)
-#define CS_TYPE_M7B5   (EASY_CHORD_TYPES + 3)
-#define CS_TYPE_5      (EASY_CHORD_TYPES + 4)
-#define CS_TYPE_CUSTOM 0xFEu
-#define CS_TYPE_SINGLE 0xFFu
+/* The detected types (CS_TYPE_*) sit in the gap Easy Chord's types leave; pads store both */
+_Static_assert(EASY_CHORD_DIM7 + 1 == CS_TYPE_DIM && CS_TYPE_5 < EASY_CHORD_DOM9, "chord type values stored on pads");
 
 static const struct {
     uint8_t type;
@@ -101,6 +96,9 @@ static const struct {
     {EASY_CHORD_MIN7,  (1u << 0) | (1u << 3) | (1u << 7) | (1u << 10), (1u << 0) | (1u << 3) | (1u << 10), "Min7"},
     {EASY_CHORD_MAJ9,  (1u << 0) | (1u << 4) | (1u << 7) | (1u << 11) | (1u << 2), (1u << 0) | (1u << 4) | (1u << 11) | (1u << 2), "Maj9"},
     {EASY_CHORD_MIN9,  (1u << 0) | (1u << 3) | (1u << 7) | (1u << 10) | (1u << 2), (1u << 0) | (1u << 3) | (1u << 10) | (1u << 2), "Min9"},
+    {EASY_CHORD_DOM9,  (1u << 0) | (1u << 4) | (1u << 7) | (1u << 10) | (1u << 2), (1u << 0) | (1u << 4) | (1u << 10) | (1u << 2), "9"},
+    {EASY_CHORD_9SUS4, (1u << 0) | (1u << 5) | (1u << 7) | (1u << 10) | (1u << 2), (1u << 0) | (1u << 5) | (1u << 10) | (1u << 2), "9sus4"},
+    {EASY_CHORD_MIN_ADD9, (1u << 0) | (1u << 3) | (1u << 7) | (1u << 2), 0, "MinAdd9"},
     {EASY_CHORD_ADD9,  (1u << 0) | (1u << 4) | (1u << 7) | (1u << 2), 0, "Add9"},
     {EASY_CHORD_SUS4,  (1u << 0) | (1u << 5) | (1u << 7), 0, "Sus4"},
     {EASY_CHORD_7SUS4, (1u << 0) | (1u << 5) | (1u << 7) | (1u << 10), (1u << 0) | (1u << 5) | (1u << 10), "7sus4"},
@@ -130,7 +128,7 @@ void cs_chord_format_name(const cs_chord_t *ch, char name[16])
         cs_note_name(ch->notes[0], name);
         return;
     }
-    if (ch->type < EASY_CHORD_TYPES) {
+    if (easy_chord_suffix(ch->type)[0]) {
         easy_chord_name(ch->root, ch->type, name);
         return;
     }
@@ -245,39 +243,40 @@ void cs_pad_chord_load(cs_chord_t *dst, const cs_pad_chord_t *src)
         dst->notes[i] = src->notes[i];
 }
 
-uint8_t cs_apply_voicing(uint8_t *tones, uint8_t count, uint8_t voicing)
+uint8_t cs_apply_voicing(uint8_t *tones, uint8_t count, uint8_t inversion, uint8_t spread)
 {
+    uint8_t i, n;
     if (count > CS_MAX_NOTES)
         count = CS_MAX_NOTES;
-    if (voicing == VOICING_DOUBLE) {     /* each tone again an octave below; a single note doubles too */
-        uint8_t n = count, i;
+    if (count == 0)
+        return 0;
+    sort_notes(tones, count);
+    /* the inversion: the lowest tone up an octave, once for each; a chord of n tones has n - 1 inversions */
+    n = inversion < count ? inversion : (uint8_t)(count - 1u);
+    for (i = 0; i < n && tones[0] + 12u <= 127u; i++) {
+        tones[0] = (uint8_t)(tones[0] + 12u);
+        sort_notes(tones, count);
+    }
+    if (spread == SPREAD_OPEN && count >= 2u) {
+        if (tones[1] + 12u <= 127u)
+            tones[1] = (uint8_t)(tones[1] + 12u);
+        sort_notes(tones, count);
+    } else if (spread == SPREAD_BASS) {  /* the bass again an octave below */
+        if (tones[0] >= 12u && count < CS_MAX_NOTES)
+            tones[count++] = (uint8_t)(tones[0] - 12u);
+        sort_notes(tones, count);
+    } else if (spread == SPREAD_2X) {    /* each tone again an octave below; a single note doubles too */
+        n = count;
         for (i = 0; i < count && n < CS_MAX_NOTES; i++)
             if (tones[i] >= 12u && !note_in_list((uint8_t)(tones[i] - 12u), tones, n))
                 tones[n++] = (uint8_t)(tones[i] - 12u);
-        sort_notes(tones, n);
-        return n;
+        count = n;
+        sort_notes(tones, count);
     }
-    if (count < 2 || voicing == VOICING_ROOT)
-        return count;
-    sort_notes(tones, count);
-    if (voicing == VOICING_INV1) {
-        if (tones[0] + 12u <= 127u)
-            tones[0] = (uint8_t)(tones[0] + 12u);
-    } else if (voicing == VOICING_INV2) {
-        if (tones[0] + 12u <= 127u)
-            tones[0] = (uint8_t)(tones[0] + 12u);
-        if (tones[1] + 12u <= 127u)
-            tones[1] = (uint8_t)(tones[1] + 12u);
-    } else if (voicing == VOICING_SPREAD) {
-        if (tones[1] + 12u <= 127u)
-            tones[1] = (uint8_t)(tones[1] + 12u);
-    }
-    sort_notes(tones, count);
     return count;
 }
 
-int cs_resolve_easy_chord(const uint8_t raw_held[16], uint8_t scale_root, uint8_t voicing,
-                          cs_chord_t *out, char name[16])
+int cs_resolve_easy_chord(const uint8_t raw_held[16], uint8_t scale_root, cs_chord_t *out, char name[16])
 {
     struct easy_chord ec;
     uint32_t root;
@@ -296,8 +295,7 @@ int cs_resolve_easy_chord(const uint8_t raw_held[16], uint8_t scale_root, uint8_
     for (i = 0; i < out->count; i++)
         if (out->notes[i] > 127u)
             out->notes[i] = 127u;
-    out->count = cs_apply_voicing(out->notes, out->count, voicing);
-    easy_chord_name(out->root, out->type, name);
+    cs_chord_format_name(out, name);
     return 1;
 }
 
@@ -323,7 +321,7 @@ static uint8_t diatonic_pitch(int32_t base_c, uint8_t scale_root, uint8_t scale_
 }
 
 void cs_scale_pad_chord(uint32_t pad, int8_t octave, uint8_t scale_root, uint8_t scale_type,
-                        uint8_t voicing, uint8_t flavor, cs_chord_t *out, char name[16])
+                        uint8_t flavor, cs_chord_t *out, char name[16])
 {
     uint32_t top_row = pad < 8u;
     uint32_t deg = pad & 7u;             /* 0..6 = degrees I..VII, 7 = I' (+1 octave) */
@@ -344,7 +342,6 @@ void cs_scale_pad_chord(uint32_t pad, int8_t octave, uint8_t scale_root, uint8_t
         out->notes[i] = diatonic_pitch(base_c, scale_root, scale_type, deg + 2u * i);
     out->count = n_tones;
     identify_notes(out, name);
-    out->count = cs_apply_voicing(out->notes, out->count, voicing);
 }
 
 /* ----------------------------------------------------------- Auto-Strum --- */

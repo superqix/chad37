@@ -9,6 +9,16 @@ listen
 wait 30
 expect knob_speed 0
 
+# K1-K4 on their CCs (this preset's K1-K4 at CC, the EDIT page's K8); in NOTE mode they are TRANSPOSE, VELOCITY,
+# PROGRAM and KEY CH
+tap EDIT
+wait 30
+spin PRESET 1
+wait 30
+expect knob_fn 1
+tap EDIT
+wait 30
+expect page 0
 # ACCEL, slowly (a detent every 250 ms): K2 (CC 49 ch 6) one a detent, for fine moves
 out
 turn K2 5 250

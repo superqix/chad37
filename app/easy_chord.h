@@ -4,9 +4,12 @@
 #define EASY_CHORD_H
 #include <stdint.h>
 #define EASY_CHORD_MAX_TONES 5
+/* 11..15 are Chad37's detected chord types (chord_scale.h CS_TYPE_*), stored on pads: Easy Chord's types skip them,
+ * and easy_chord_tones / easy_chord_suffix treat them as unknown */
 enum easy_chord_type { EASY_CHORD_MAJOR, EASY_CHORD_MINOR, EASY_CHORD_DOM7, EASY_CHORD_MAJ7,
     EASY_CHORD_MIN7, EASY_CHORD_MAJ9, EASY_CHORD_MIN9, EASY_CHORD_ADD9, EASY_CHORD_SUS4,
-    EASY_CHORD_7SUS4, EASY_CHORD_DIM7, EASY_CHORD_TYPES };
+    EASY_CHORD_7SUS4, EASY_CHORD_DIM7, EASY_CHORD_DOM9 = 16, EASY_CHORD_MIN_ADD9, EASY_CHORD_9SUS4,
+    EASY_CHORD_TYPES };
 struct easy_chord {
     uint8_t root, type, tone_count, tones[EASY_CHORD_MAX_TONES];
 };
